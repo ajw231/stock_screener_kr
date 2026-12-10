@@ -1,0 +1,74 @@
+name: Refresh annual product and division sales mix
+on:
+  workflow_dispatch:
+  schedule:
+    # 04:47 / 10:47 / 16:47 / 22:47 Asia/Seoul
+    - cron: '47 1,7,13,19 * * *'
+
+permissions:
+  contents: read
+concurrency:
+  group: market-refresh-pages
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && (github.event_name == 'workflow_dispatch' || vars.AUTO_UPDATE_ENABLED == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: write
+    outputs:
+      data_changed: ${{ steps.save.outputs.data_changed }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24'
+      - name: Validate annual filing extraction and checkpoints
+        run: python -m unittest discover -s test -p 'test_*annual_mix*.py'
+      - name: Read whole-market annual filings from DART
+        id: fetch
+        continue-on-error: true
+        env:
+          DART_API_KEY: ${{ secrets.DART_API_KEY }}
+          PYTHONUNBUFFERED: '1'
+        run: python scripts/collect_annual_mix.py --seconds 1200
+      - name: Check that verified sales data reaches the chart and screener
+        run: node scripts/report-annual-mix.mjs
+      - name: Save finished filings and resume position
+        id: save
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for file in config/market-annual-mix.json config/annual-mix-state.json docs/ANNUAL_MIX_COVERAGE.json; do
+            if [[ -f "$file" ]]; then git add -- "$file"; fi
+          done
+          data_changed=false
+          if ! git diff --cached --quiet -- config/market-annual-mix.json; then data_changed=true; fi
+          if ! git diff --cached --quiet; then
+            git commit -m 'Refresh DART annual sales mix and collection progress [skip ci]'
+            git pull --rebase origin "$DEFAULT_BRANCH"
+            git push origin "HEAD:$DEFAULT_BRANCH"
+          fi
+          echo "data_changed=$data_changed" >> "$GITHUB_OUTPUT"
+      - name: Surface provider or collection errors after saving progress
+        if: steps.fetch.outcome == 'failure'
+        run: exit 1
+  publish:
+    needs: collect
+    if: always() && !cancelled() && needs.collect.outputs.data_changed == 'true'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/publish-site.yml
+    secrets: inherit

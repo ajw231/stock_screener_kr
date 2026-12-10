@@ -37,6 +37,8 @@ def verify(archive):
         ('node_suite', ['node', '--test', 'test/*.test.mjs']),
         ('static_build', ['node', 'scripts/export-preview.mjs', '--site']),
         ('static_validation', ['node', 'scripts/check-static.mjs']),
+        ('annual_mix_coverage', ['node', 'scripts/report-annual-mix.mjs', '--check']),
+        ('historical_mix_reconciliation', ['node', 'scripts/check-historical-mix.mjs']),
         ('coverage', ['node', 'scripts/report-actuals.mjs']),
     ]
     results = []

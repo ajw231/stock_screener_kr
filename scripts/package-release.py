@@ -9,17 +9,17 @@ import os
 ROOT = Path(__file__).resolve().parents[1]
 FOLDERS = {
     'src': {'.mjs'}, 'public': {'.mjs', '.css', '.html', '.svg', '.png', '.webp'},
-    'scripts': {'.py', '.mjs'}, 'test': {'.py', '.mjs', '.json', '.html', '.xml'},
+    'scripts': {'.py', '.mjs'}, 'test': {'.py', '.mjs', '.json', '.html', '.xml', '.tsv'},
     'docs': {'.md', '.csv', '.json'}, '.github/workflows': {'.yml', '.yaml'},
 }
 CONFIG = (
     'companies.json', 'company-details.json', 'market-universe.json',
     'market-financials.json', 'market-eps.json', 'market-public.json',
-    'market-details.json', 'market-actuals.json', 'actuals-status.json',
+    'market-details.json', 'market-annual-mix.json', 'market-actuals.json', 'actuals-status.json',
     'refresh-status.json', 'refresh-state.json', 'kis-mapping.example.json',
     'market-consensus.json', 'consensus-status.json', 'market-forward-per.json',
 )
-OPTIONAL_CONFIG = ('market-quotes.json',)
+OPTIONAL_CONFIG = ('market-quotes.json', 'annual-mix-state.json')
 
 
 def source_files():

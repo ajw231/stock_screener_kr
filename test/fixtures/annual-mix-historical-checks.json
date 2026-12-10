@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 1,
+  "cases": [
+    {
+      "ticker": "000660",
+      "company": "SK하이닉스",
+      "year": 2021,
+      "dimension": "product",
+      "name": "DRAM",
+      "percent": 71.2,
+      "tolerance": 0.055,
+      "reference": "https://kind.krx.co.kr/external/2024/04/08/000018/20240408000021/10601.htm",
+      "table": "당사 매출액의 품목별 세부내역, 연결"
+    },
+    {
+      "ticker": "000660",
+      "company": "SK하이닉스",
+      "year": 2022,
+      "dimension": "product",
+      "name": "NAND Flash",
+      "percent": 31.8,
+      "tolerance": 0.055,
+      "reference": "https://kind.krx.co.kr/external/2024/04/08/000018/20240408000021/10601.htm",
+      "table": "당사 매출액의 품목별 세부내역, 연결"
+    },
+    {
+      "ticker": "000660",
+      "company": "SK하이닉스",
+      "year": 2024,
+      "dimension": "product",
+      "name": "DRAM",
+      "percent": 67.6,
+      "tolerance": 0.055,
+      "reference": "https://kind.krx.co.kr/external/2026/06/24/001006/20260624002216/10001.htm",
+      "table": "당사 제품별 매출 비중 추이, 연간 비교열"
+    },
+    {
+      "ticker": "000660",
+      "company": "SK하이닉스",
+      "year": 2025,
+      "dimension": "product",
+      "name": "DRAM",
+      "percent": 77.1,
+      "tolerance": 0.055,
+      "reference": "https://kind.krx.co.kr/external/2026/06/24/001006/20260624002216/10001.htm",
+      "table": "당사 제품별 매출 비중 추이, 연간 비교열"
+    },
+    {
+      "ticker": "035760",
+      "company": "CJ ENM",
+      "year": 2022,
+      "dimension": "division",
+      "name": "미디어플랫폼",
+      "percent": 29.79,
+      "tolerance": 0.011,
+      "reference": "https://kind.krx.co.kr/external/2024/03/18/001182/20240318005226/11011.htm",
+      "table": "Ⅱ.사업의 내용, 2. 주요 제품 및 서비스, 4분기 누적"
+    },
+    {
+      "ticker": "035760",
+      "company": "CJ ENM",
+      "year": 2023,
+      "dimension": "division",
+      "name": "커머스",
+      "percent": 30.62,
+      "tolerance": 0.011,
+      "reference": "https://kind.krx.co.kr/external/2024/03/18/001182/20240318005226/11011.htm",
+      "table": "Ⅱ.사업의 내용, 2. 주요 제품 및 서비스, 4분기 누적"
+    },
+    {
+      "ticker": "035760",
+      "company": "CJ ENM",
+      "year": 2024,
+      "dimension": "division",
+      "name": "영화드라마",
+      "percent": 32.59,
+      "tolerance": 0.011,
+      "reference": "https://kind.krx.co.kr/external/2026/03/18/002094/20260318009785/11011.htm",
+      "table": "Ⅱ.사업의 내용, 2. 주요 제품 및 서비스, 4분기 누적"
+    },
+    {
+      "ticker": "035760",
+      "company": "CJ ENM",
+      "year": 2025,
+      "dimension": "division",
+      "name": "커머스",
+      "percent": 29.57,
+      "tolerance": 0.011,
+      "reference": "https://kind.krx.co.kr/external/2026/03/18/002094/20260318009785/11011.htm",
+      "table": "Ⅱ.사업의 내용, 2. 주요 제품 및 서비스, 4분기 누적"
+    },
+    {
+      "ticker": "035420",
+      "company": "NAVER",
+      "year": 2024,
+      "dimension": "product",
+      "name": "커머스",
+      "percent": 27.2,
+      "tolerance": 0.055,
+      "reference": "https://kind.krx.co.kr/external/2026/03/13/001554/20260313003887/11011.htm",
+      "table": "사업의 내용 · 서비스별 연결 영업수익, 별도 영업수익 제외"
+    },
+    {
+      "ticker": "035420",
+      "company": "NAVER",
+      "year": 2025,
+      "dimension": "product",
+      "name": "커머스",
+      "percent": 30.6,
+      "tolerance": 0.055,
+      "reference": "https://kind.krx.co.kr/external/2026/03/13/001554/20260313003887/11011.htm",
+      "table": "사업의 내용 · 서비스별 연결 영업수익, 별도 영업수익 제외"
+    },
+    {"ticker":"002840","year":2021,"dimension":"product","name":"생활화학제품","percent":40.2,"tolerance":0.055,"reference":"https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20220728000426"},
+    {"ticker":"002840","year":2021,"dimension":"product","name":"전자재료","percent":42.1,"tolerance":0.055,"reference":"https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20220728000426"},
+    {"ticker":"002840","year":2022,"dimension":"product","name":"생활화학제품","percent":40.8,"tolerance":0.055,"reference":"https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20230320000972"},
+    {"ticker":"002840","year":2022,"dimension":"product","name":"전자재료","percent":42.6,"tolerance":0.055,"reference":"https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20230320000972"},
+    {"ticker":"002840","year":2023,"dimension":"product","name":"생활화학제품","percent":41.0,"tolerance":0.055,"reference":"https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20240318000694"},
+    {"ticker":"002840","year":2023,"dimension":"product","name":"전자재료","percent":44.4,"tolerance":0.055,"reference":"https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20240318000694"},
+    {"ticker":"002840","year":2024,"dimension":"product","name":"생활화학제품","percent":41.9,"tolerance":0.055,"reference":"https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20250317000651"},
+    {"ticker":"002840","year":2024,"dimension":"product","name":"전자재료","percent":47.5,"tolerance":0.055,"reference":"https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20250317000651"},
+    {"ticker":"002840","year":2025,"dimension":"product","name":"생활화학제품","percent":44.9,"tolerance":0.055,"reference":"https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260316000483"},
+    {"ticker":"002840","year":2025,"dimension":"product","name":"전자재료","percent":45.5,"tolerance":0.055,"reference":"https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260316000483"}
+  ]
+}

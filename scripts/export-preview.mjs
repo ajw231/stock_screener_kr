@@ -7,8 +7,10 @@ import { Store } from '../src/store.mjs';
 // Build a lazy static bundle from public inputs and an isolated, empty database.
 // A company snapshot is fetched only when its detail is opened; no collected DB,
 // credentials, or raw API responses are copied into this output.
-const modelInline = (filename, names) => {
-  const code = readFileSync(path.join(ROOT,'public',filename),'utf8').replace(/^import[^\n]+\n/gm,'').replace(/^export function /gm,'function ');
+const modelInline = (filename) => {
+  const source = readFileSync(path.join(ROOT,'public',filename),'utf8');
+  const names = [...source.matchAll(/^export function\s+(\w+)\s*\(/gm)].map(match=>match[1]);
+  const code = source.replace(/^import[^\n]+\n/gm,'').replace(/^export function /gm,'function ');
   return `const {${names.join(',')}}=(()=>{${code};return {${names.join(',')}};})();`;
 };
 const atomicWrite = (file, content) => {
@@ -57,12 +59,12 @@ export function exportPreview({siteBuild=false,directory,requestData}={}) {
     }
   }
   const models = [
-    modelInline('chart-model.mjs',['amountUnit','niceScale','financialChart','companyLogo']),
-    modelInline('research-model.mjs',['simpleSector','conciseProfile']),
-    modelInline('company-model.mjs',['profitSeries','revenueComposition']),
-    modelInline('screener-model.mjs',['screenRows','pageRows','coverageStats','ttmPer']),
-    modelInline('update-model.mjs',['refreshSummary','formatSeoulTime','quoteTimeLabel']),
-    modelInline('per-band-model.mjs',['renderPerBand'])
+    modelInline('chart-model.mjs'),
+    modelInline('research-model.mjs'),
+    modelInline('company-model.mjs'),
+    modelInline('screener-model.mjs'),
+    modelInline('update-model.mjs'),
+    modelInline('per-band-model.mjs')
   ].join('\n');
   const app = models + '\n' + readFileSync(path.join(ROOT,'public/app.mjs'),'utf8').replace(/^import[^\n]+\n/gm,'');
   const css = readFileSync(path.join(ROOT, 'public/styles.css'), 'utf8');

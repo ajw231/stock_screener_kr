@@ -1,6 +1,36 @@
 const isNumber = value => typeof value === 'number' && Number.isFinite(value);
 const numericKeys = new Set(['marketCap','revenue','operatingProfit','netIncome','opm','revenueYoy','operatingYoy','per','pbr','perPercentile','pbrPercentile']);
 const threshold = value => value === '' || value === null || value === undefined ? null : Number(value);
+const normalizedLabel = value => String(value ?? '').normalize('NFKC').toLocaleLowerCase('ko-KR').replace(/\s+/gu,'');
+const nonProductLabels = new Set(['합계','소계','총계','계','전체','총매출액','총매출','매출합계','매출액합계','연결매출액','total','subtotal','grandtotal']);
+export function isOtherRevenueName(name) {
+  const key=normalizedLabel(name).replace(/(?:등|등등)$/u,'');
+  return /^(?:(?:기타|그외|그밖의)(?:영업수익|수익|매출(?:액)?|제품(?:매출(?:액)?|(?:과|및)(?:상품|용역|서비스))?|상품|서비스|사업(?:부(?:문)?)?|(?:영업)?부문|합계)?(?:\((?:매출액|합계)\))?|others?(?:revenue|sales|products|segments)?)$/u.test(key);
+}
+
+// Test the keyword and threshold on the same item before display rounding.
+export function revenueMixFilter(filters = {}) {
+  const name = normalizedLabel(filters.mixQuery);
+  const raw = String(filters.mixShareMin ?? '').trim();
+  const min = raw === '' ? 30 : Number(raw);
+  return {active: Boolean(name || raw), name, min, valid: Number.isFinite(min) && min >= 0 && min <= 100};
+}
+
+export function matchedMixGroups(row, condition) {
+  const mix = row.annualRevenueMix;
+  if (!condition.valid || !Number.isInteger(mix?.year) || !Array.isArray(mix.items)) return [];
+  const alternate=mix.alternate;
+  const eligibleAlternate=alternate && ['product','division'].includes(alternate.dimension) && alternate.dimension!==mix.dimension &&
+    alternate.year===mix.year && alternate.basis===mix.basis && Array.isArray(alternate.items);
+  return (eligibleAlternate?[mix,alternate]:[mix]).flatMap(group=>{
+    const items=group.items.filter(item=>{
+      const label=normalizedLabel(item?.name);
+      return label && !item.isOther && !isOtherRevenueName(label) && !nonProductLabels.has(label)
+        && label.includes(condition.name) && isNumber(item.share) && item.share>0 && item.share<=100 && item.share>=condition.min;
+    }).sort((a,b)=>b.share-a.share || a.name.localeCompare(b.name,'ko'));
+    return items.length?[{year:mix.year,basis:group.basis,dimension:group.dimension,sourceUrl:group.sourceUrl,items}]:[];
+  });
+}
 
 export function ttmPer(row) {
   return ['annual_actual','ttm'].includes(String(row.valuationBasis || '').toLowerCase()) && isNumber(row.per) && row.per > 0 ? row.per : null;
@@ -8,6 +38,8 @@ export function ttmPer(row) {
 
 export function screenRows(rows, filters = {}, sort = { key:'marketCap', direction:'desc' }) {
   const query = String(filters.query || '').trim().toLocaleLowerCase('ko-KR');
+  const mixFilter = revenueMixFilter(filters);
+  if (mixFilter.active && !mixFilter.valid) return [];
   const limits = Object.fromEntries(['capMin','capMax','revenueYoyMin','operatingYoyMin','opmMin','perMax','pbrMax','perPercentileMax','pbrPercentileMax'].map(key => [key, threshold(filters[key])]));
   if (Object.values(limits).some(value => value !== null && !Number.isFinite(value))) return [];
   if (limits.capMin !== null && limits.capMax !== null && limits.capMin > limits.capMax) return [];
@@ -17,6 +49,7 @@ export function screenRows(rows, filters = {}, sort = { key:'marketCap', directi
     if (query && !`${row.name} ${row.ticker}`.toLocaleLowerCase('ko-KR').includes(query)) return false;
     if (filters.market && filters.market !== 'all' && row.market !== filters.market) return false;
     if (filters.sector && filters.sector !== 'all' && row.sector !== filters.sector) return false;
+    if (mixFilter.active && !matchedMixGroups(row, mixFilter).length) return false;
     if (filters.coverage === 'financials' && !row.financialsAvailable) return false;
     if (filters.coverage === 'valuation' && !row.perHistoryAvailable && !row.pbrHistoryAvailable) return false;
     if (filters.coverage === 'missing' && row.financialsAvailable) return false;

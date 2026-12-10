@@ -21,6 +21,8 @@
     <form id="screener-filters" class="screener-filters" role="search" aria-label="종목 조건 검색">
       <label class="screen-query">기업명 / 종목코드<input id="screen-query" type="search" placeholder="기업명 또는 6자리 종목코드" autocomplete="off"></label>
       <label class="screen-sector-field">업종<select id="screen-sector"><option value="all">전체 업종</option></select></label>
+      <label>제품·사업부명 <small>최근 연간 공시</small><input id="screen-mix-query" type="search" placeholder="예: 메모리" autocomplete="off" aria-describedby="screen-mix-note"></label>
+      <label>해당 항목 매출 비중 최소 <small>%</small><input id="screen-mix-min" type="number" min="0" max="100" step="any" placeholder="이름 검색 시 기본 30" aria-describedby="screen-mix-note"></label>
       <label>시가총액 최소 <small>십억원</small><input id="screen-cap-min" type="number" min="0" step="any" placeholder="제한 없음"></label>
       <label>시가총액 최대 <small>십억원</small><input id="screen-cap-max" type="number" min="0" step="any" placeholder="제한 없음"></label>
       <label>매출 성장률 최소 <small>% · YoY</small><input id="screen-growth-min" type="number" step="any" placeholder="예: 10"></label>
@@ -37,6 +39,7 @@
         <label class="checkbox-label"><input id="screen-profitable" type="checkbox">영업이익 흑자만</label>
       </div></details>
     </form>
+    <p id="screen-mix-note" class="screen-definition"></p>
     <p class="screen-definition">성장률은 최근 실적의 전년 동기 대비입니다. 적자 전환·흑자 전환은 별도 표시하며, 숫자 조건을 적용하면 해당 지표가 없는 종목은 제외됩니다. 업종은 거래소 업종·주요 제품을 묶은 간편 분류입니다.</p>
     <div class="screen-results-heading"><p id="screen-result-count" role="status">불러오는 중</p><label>정렬<select id="screen-sort"><option value="marketCap:desc">시가총액 높은 순</option><option value="marketCap:asc">시가총액 낮은 순</option><option value="revenueYoy:desc">매출 성장률 높은 순</option><option value="operatingYoy:desc">이익 성장률 높은 순</option><option value="opm:desc">영업이익률 높은 순</option><option value="per:asc">PER 낮은 순</option><option value="pbr:asc">PBR 낮은 순</option><option value="perPercentile:asc">PER 과거 위치 낮은 순</option><option value="pbrPercentile:asc">PBR 과거 위치 낮은 순</option><option value="name:asc">기업명 순</option></select></label></div>
     <div class="table-card screen-table-wrap"><div id="screen-table" class="table-scroll" tabindex="0" aria-label="종목 스크리닝 결과"></div><div id="screen-empty" class="table-empty" hidden></div></div>
@@ -50,7 +53,10 @@
   <div class="company-tabs" role="tablist" aria-label="기업 보기"><button id="tab-overview" role="tab" aria-selected="true" aria-controls="company-overview" tabindex="0" data-company-view="overview">기업 개요</button><button id="tab-dashboard" role="tab" aria-selected="false" aria-controls="dashboard-view" tabindex="-1" data-company-view="dashboard">실적 대시보드</button><span>확정 실적 기준</span></div>
   <section id="company-overview" role="tabpanel" aria-labelledby="tab-overview" tabindex="0">
     <article class="profile-intro"><p class="eyebrow">BUSINESS AT A GLANCE</p><h2 id="profile-headline">기업 개요를 불러오는 중입니다.</h2><p id="profile-summary" class="profile-summary"></p><details class="profile-original"><summary>사업 설명 원문 더 보기</summary><div id="profile-details" class="profile-details"></div></details><div id="profile-provenance" class="profile-provenance"></div></article>
-    <div class="profile-grid"><article class="profile-card"><h3>주요 제품 · 사업</h3><div id="profile-businesses" class="business-list"></div></article><article class="profile-card"><h3>매출 구조</h3><p id="profile-model" class="profile-model"></p><div class="profile-mix-summary"><span id="profile-mix-period">최근 분기 매출 구성</span><strong id="profile-mix-leader">—</strong><p id="profile-mix-note"></p><button class="quiet" id="view-revenue-mix">매출 구성 자세히 보기</button></div></article></div>
+    <div class="annual-overview-grid">
+      <section class="annual-profile-chart" aria-labelledby="annual-overview-heading"><div class="annual-heading"><h3 id="annual-overview-heading">연간 매출 비중</h3><label class="annual-series-choice" id="profile-series-label" hidden>공시 구분<select id="profile-annual-series"></select></label></div><div id="profile-annual-mix"></div></section>
+      <section class="annual-business" aria-labelledby="profile-business-heading"><h3 id="profile-business-heading">사업부별 설명</h3><div id="profile-businesses" class="business-list"></div><p id="division-source" class="footnote"></p></section>
+    </div>
     <div class="profile-next"><span>사업을 확인했다면 실적과 현재 밸류에이션을 살펴보세요.</span><button id="view-dashboard" class="quiet">실적 대시보드 보기</button></div>
   </section>
   <article id="company-brief" class="company-brief" hidden><span>주요 사업</span><h2 id="company-brief-headline"></h2><p id="company-brief-copy"></p></article>
@@ -72,8 +78,9 @@
     <article class="panel"><div class="panel-top"><h3>매출액</h3><select id="revenue-line" aria-label="매출 차트 보조 지표"><option value="revenueYoy">YoY</option><option value="gpm">GPM</option></select></div><div id="revenue-kpi" class="kpi"></div><div id="revenue-chart" class="chart"></div><div class="legend"><span class="bar-key">실적</span><span id="revenue-legend" class="line-key">YoY</span></div></article>
     <article class="panel"><div class="panel-top"><h3 id="profit-title">영업이익</h3><select id="profit-type" aria-label="이익 지표 선택"><option value="operatingProfit">영업이익</option><option value="netIncome">순이익 · 전체</option><option value="netIncomeParent">순이익 · 지배주주</option></select></div><div id="profit-kpi" class="kpi"></div><div id="profit-chart" class="chart"></div><div class="legend"><span class="bar-key">실적</span><span id="profit-legend" class="line-key">영업이익률</span></div></article>
   </div></section>
-  <details class="auxiliary-metrics"><summary>추가 지표 · 매출 구성 / 재무상태</summary><div class="grid">
-    <article class="panel revenue-mix-panel" id="revenue-mix-panel" tabindex="-1"><div class="panel-top"><h3>매출 구성</h3><span id="mix-period" class="metric-tag">최근 분기</span></div><p id="mix-basis" class="mix-basis">최근 단독 분기 · 연결 기준</p><div id="revenue-mix"></div><div id="mix-source" class="footnote mix-source"></div></article>
+  <section class="annual-dashboard-chart" aria-labelledby="annual-dashboard-heading"><div class="annual-heading"><h2 id="annual-dashboard-heading">연간 매출 비중</h2><label class="annual-series-choice" id="dashboard-series-label" hidden>공시 구분<select id="dashboard-annual-series"></select></label></div><div id="dashboard-annual-mix"></div></section>
+  <details class="auxiliary-metrics"><summary>추가 지표 · 분기 매출 구성 / 재무상태</summary><div class="grid">
+    <article class="panel revenue-mix-panel" id="revenue-mix-panel" tabindex="-1"><div class="panel-top"><h3>최근 분기 매출 구성</h3><span id="mix-period" class="metric-tag">최근 분기</span></div><p id="mix-basis" class="mix-basis">최근 단독 분기 · 연결 기준</p><div id="revenue-mix"></div><div id="mix-source" class="footnote mix-source"></div></article>
     <article class="panel"><div class="panel-top"><h3>재무건전성</h3><span id="cash-basis" class="metric-tag">기말 잔액</span></div><div id="cash-kpi" class="kpi"></div><div id="cash-chart" class="chart"></div><div class="legend"><span class="bar-key">현금및현금성자산</span><span class="line-key">부채비율</span></div></article>
 </div></details>
   </div>

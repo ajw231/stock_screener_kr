@@ -14,6 +14,8 @@
     "refresh": "python scripts/refresh-market.py",
     "check:config": "python scripts/refresh-market.py --check-config",
     "check:static": "node scripts/check-static.mjs",
-    "collect:actuals": "python scripts/collect_actuals.py --max-seconds 1500"
+    "collect:actuals": "python scripts/collect_actuals.py --max-seconds 1500",
+    "check:annual-mix": "node scripts/report-annual-mix.mjs --check",
+    "collect:annual-mix": "python scripts/collect_annual_mix.py --seconds 1200"
   }
 }

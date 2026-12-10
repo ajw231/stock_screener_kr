@@ -11,11 +11,13 @@ const companies=data['/api/companies?mode=live'];
 const screen=data['/api/screener?mode=live'];
 if(!companies?.length || companies.length!==screen?.rows?.length)throw new Error('Company/screener count mismatch');
 const codes=new Set(companies.map(row=>row.ticker));
+const screenByTicker=new Map(screen.rows.map(r=>[r.ticker,r]));
+const rawAnnualMix=JSON.parse(readFileSync(path.join(root,'config','market-annual-mix.json'),'utf8'));
 if(codes.size!==companies.length)throw new Error('Duplicate company codes');
 const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(match=>match[1]);
 if(new Set(ids).size!==ids.length)throw new Error('Duplicate HTML IDs');
 for(const script of html.matchAll(/<script>([\s\S]*?)<\/script>/g))new vm.Script(script[1]);
-let liveCount=0;
+let liveCount=0,mixCompanies=0,mixPeriods=0;
 for(const [api,file] of Object.entries(data.__files || {})){
   const target=path.resolve(directory,file);
   if(!target.startsWith(directory+path.sep) || !existsSync(target))throw new Error('Missing or unsafe snapshot path');
@@ -35,6 +37,24 @@ for(const [api,file] of Object.entries(data.__files || {})){
   }
   if(api.endsWith('mode=live')){
     if(!codes.has(ticker)||snapshot.mode!=='live')throw new Error('Unexpected live snapshot');
+    const periods=snapshot.annualRevenueMix?.periods;
+    if(!Array.isArray(periods))throw new Error('Missing annual mix history: '+ticker);
+    const saved=rawAnnualMix.bundles[ticker]?.periods || [];
+    const newest=periods.at(-1), screenMix=screenByTicker.get(ticker)?.annualRevenueMix;
+    if(saved.length && !newest)throw new Error('Verified file has no exportable year: '+ticker);
+    if(periods.length+snapshot.annualRevenueMix.otherSeries.reduce((n,g)=>n+g.periods.length,0)!==saved.length)throw new Error('Annual source table missing in build: '+ticker);
+    if((newest?.year ?? null)!==(screenMix?.year ?? null))throw new Error('Different overview and screen years: '+ticker);
+    if(newest){
+      mixCompanies++;mixPeriods+=periods.length;
+      if(newest.year!==Math.max(...saved.map(p=>p.year)))throw new Error('Latest fiscal year lost: '+ticker);
+      if(JSON.stringify(newest.items.map(({name,share})=>({name,share})))!==JSON.stringify(screenMix.items))throw new Error('Different screen mix: '+ticker);
+      if(periods.length!==saved.filter(p=>p.basis===newest.basis && p.dimension===newest.dimension).length)throw new Error('Missing comparable year: '+ticker);
+    }
+    for(const [index,p] of periods.entries()){
+      if(p.dimension!==newest.dimension || p.basis!==newest.basis || (index && p.year<=periods[index-1].year))throw new Error('Incomparable annual series: '+ticker);
+      if(!p.items.length || p.items.some(i=>!(i.share>=0 && i.share<=100)) || Math.abs(p.items.reduce((s,i)=>s+i.share,0)-100)>0.20000001)
+        throw new Error('Unreconciled annual shares: '+ticker+' '+p.year);
+    }
     liveCount++;
   }
 }
@@ -46,4 +66,4 @@ for(const file of visit(directory)){
   const content=readFileSync(file,'utf8');
   if(secrets.some(value=>content.includes(value)))throw new Error('Credential found in deployment output');
 }
-console.log(JSON.stringify({companies:companies.length,liveSnapshots:liveCount,status:'valid'}));
+console.log(JSON.stringify({companies:companies.length,liveSnapshots:liveCount,annualMixCompanies:mixCompanies,annualMixChartYears:mixPeriods,status:'valid'}));

@@ -7,7 +7,49 @@ test('PBR and historical position filters exclude missing observations only when
   assert.deepEqual(screenRows(rows,{}, {key:'pbrPercentile',direction:'asc'}).map(r=>r.ticker),['A','B','C']);
 });
 
-import {screenRows,pageRows,coverageStats,ttmPer} from '../public/screener-model.mjs';
+import {screenRows,pageRows,coverageStats,ttmPer,matchedMixGroups,revenueMixFilter,isOtherRevenueName} from '../public/screener-model.mjs';
+
+test('annual sales mix matches the named product and threshold together on one disclosure item',()=>{
+  const mix=(ticker,items,year=2025)=>({ticker,name:ticker,market:'KOSPI',annualRevenueMix:{year,items:items.map(([name,share])=>({name,share}))}});
+  const examples=[
+    mix('A',[['DRAM 메모리',30],['서버',29.999],['기타',40.001]]),
+    mix('B',[['DRAM 메모리',20],['서버',80]]),
+    mix('C',[['DDR 메모리',15],['메모리 컨트롤러',25],['스토리지',60]]),
+    mix('D',[['부품',20],['기타',80],['합계',100]]),
+    {ticker:'E',annualRevenueMix:null},
+    {ticker:'F',annualRevenueMix:{year:2025,items:[{name:'소액 품목 묶음',share:100,isOther:true}]}},
+  ];
+  const tickers=filters=>screenRows(examples,filters,{key:'ticker',direction:'asc'}).map(row=>row.ticker).join('');
+  assert.equal(tickers({}),'ABCDEF');
+  assert.equal(tickers({mixQuery:'  ｄＲａｍ메모리  '}),'A');
+  assert.equal(tickers({mixQuery:'메모리'}),'A'); // multiple small matching rows are not additive
+  assert.equal(tickers({mixQuery:'서버'}),'B'); // 29.999% does not round up
+  assert.equal(tickers({mixQuery:'메모리',mixShareMin:20}),'ABC');
+  assert.equal(tickers({mixShareMin:30}),'ABC');
+  assert.equal(tickers({mixShareMin:80}),'B');
+  assert.equal(tickers({mixQuery:'기타',mixShareMin:0}),'');
+  assert.equal(isOtherRevenueName('기타수익(매출액)'),true);
+  assert.equal(isOtherRevenueName('기타 화학제품'),false);
+  assert.equal(tickers({mixShareMin:101}),'');
+  assert.equal(tickers({mixShareMin:-1}),'');
+  assert.equal(tickers({mixShareMin:'abc'}),'');
+  assert.equal(tickers({mixQuery:'메모리',market:'KOSDAQ'}),'');
+  assert.deepEqual(matchedMixGroups(examples[0],revenueMixFilter({mixQuery:'메모리'}))[0].items,[{name:'DRAM 메모리',share:30}]);
+});
+
+test('product and division disclosures match independently, show their own source, and never add overlapping shares',()=>{
+  const annualRevenueMix={year:2025,basis:'CFS',dimension:'product',items:[{name:'반도체 기판',share:20},{name:'부품',share:80}],sourceUrl:'primary',
+    alternate:{year:2025,basis:'CFS',dimension:'division',items:[{name:'반도체 사업',share:25},{name:'설비',share:75}],sourceUrl:'division'}};
+  const row={ticker:'A',annualRevenueMix};
+  assert.equal(screenRows([row],{mixQuery:'반도체'}).length,0);
+  const found=matchedMixGroups(row,revenueMixFilter({mixQuery:'반도체',mixShareMin:20}));
+  assert.deepEqual(found.map(g=>[g.dimension,g.sourceUrl,g.items[0].share]),[['product','primary',20],['division','division',25]]);
+  assert.equal(screenRows([row],{mixQuery:'설비'}).length,1);
+  for(const change of [{year:2024},{basis:'OFS'},{dimension:'product'}]){
+    const mismatched={...annualRevenueMix,alternate:{...annualRevenueMix.alternate,...change}};
+    assert.equal(screenRows([{ticker:'A',annualRevenueMix:mismatched}],{mixQuery:'설비'}).length,0);
+  }
+});
 const rows = [
   {ticker:'000001',name:'테스트 하나',market:'KOSPI',sector:'제조',marketCap:100e8,revenueYoy:0,opm:10,operatingProfit:10,per:12,valuationBasis:'TTM',financialsAvailable:true,consensusAvailable:true},
   {ticker:'000002',name:'테스트 둘',market:'KOSDAQ',sector:'서비스',marketCap:500e8,revenueYoy:20,opm:0,operatingProfit:0,per:8,valuationBasis:'annual_estimate',financialsAvailable:true,consensusAvailable:false},

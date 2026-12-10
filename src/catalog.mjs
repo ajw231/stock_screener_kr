@@ -4,6 +4,7 @@ import { publicSnapshot } from './public-snapshots.mjs';
 import { dashboard, finite, growth, samePeriodPrevious } from './metrics.mjs';
 import { revenueComposition } from '../public/company-model.mjs';
 import { simpleSector } from '../public/research-model.mjs';
+import { annualRevenueMix, annualScreenSummary } from './annual-mix.mjs';
 
 const config = name => new URL(`../config/${name}.json`, import.meta.url);
 const read = (name, fallback) => existsSync(fileURLToPath(config(name))) ? JSON.parse(readFileSync(config(name), 'utf8')) : fallback;
@@ -14,6 +15,7 @@ const quotes = read('market-quotes', { quotes:{} });
 const publicMarket = read('market-public', { bundles:{} });
 const actualMarket = read('market-actuals', { bundles:{},ledger:{} });
 const reportDetails = read('market-details', { bundles:{} });
+const annualMix = read('market-annual-mix', { bundles:{} });
 const actualEps = read('market-eps', { bundles:{} });
 export const refreshStatus = read('refresh-status', {status:'not_configured',lastSuccessfulAt:null,sources:{}});
 delete refreshStatus.sources?.consensus;
@@ -114,6 +116,7 @@ export function companySnapshot(company, store, details = {}) {
     actualsCollection:collected ? null : actualMarket.ledger[company.ticker] || null,
     profile:report.profile || data.profile || details[company.ticker]?.profile || web.profile || listingProfile(company),
     revenueMix:report.revenueMix || data.revenueMix || details[company.ticker]?.revenueMix || null,
+    annualRevenueMix:annualRevenueMix(collected ? collected.annualMixDisclosures : annualMix.bundles[company.ticker]),
     businessCollection:{components:report.components || {profile:{status:'not_collected'},revenueMix:{status:'not_collected'}},
       attemptedAt:report.attemptedAt || null,latestReport:report.latestReport || null,period:report.period || null},
     revenueDisclosures:report.disclosures || [],
@@ -137,6 +140,7 @@ export function screenRow(snapshot) {
     perPercentile:snapshot.perBand?.percentile ?? null,pbrPercentile:snapshot.pbrBand?.percentile ?? null,
     perHistoryAvailable:snapshot.perBand?.status==='ok',pbrHistoryAvailable:snapshot.pbrBand?.status==='ok',
     profileAvailable:!!snapshot.profile && snapshot.profile.sourceKind!=='listing_metadata',
+    annualRevenueMix:annualScreenSummary(snapshot.annualRevenueMix),
     revenueMixAvailable:revenueComposition(snapshot).status==='ok',financialsAsOf:snapshot.checkedAt || null};
 }
 

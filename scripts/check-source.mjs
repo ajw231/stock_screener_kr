@@ -8,6 +8,8 @@ const required = [
   'scripts/refresh-market.py', 'scripts/refresh_dart.py', 'scripts/refresh_naver.py',
   'scripts/collect-public.py', 'scripts/collect_actuals.py', '.github/workflows/collect-consensus.yml', 'src/actual-valuation.mjs', 'public/chart-model.mjs',
   'scripts/report_details.py', 'scripts/refresh_details.py',
+  'src/annual-mix.mjs', 'scripts/collect_annual_mix.py', 'scripts/annual_mix.py', 'config/market-annual-mix.json',
+  '.github/workflows/collect-annual-mix.yml',
   'config/market-actuals.json', '.github/workflows/collect-actuals.yml',
   'public/index.html', 'public/styles.css', 'public/app.mjs',
   'public/company-model.mjs', 'public/screener-model.mjs',
