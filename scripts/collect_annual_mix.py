@@ -6,6 +6,7 @@ Source: https://opendart.fss.or.kr/guide/detail.do?apiGrpCd=DS001&apiId=2019001
 """
 import argparse
 import calendar
+from collections import deque
 from datetime import date, datetime, timedelta, timezone
 import hashlib
 import json
@@ -256,7 +257,13 @@ def collect(root, key, as_of, *, seconds=1200, only_tickers=None, limit=None, fe
     deadline = clock() + seconds
     client = DartClient(key, fetcher=fetcher, sleep=sleep, clock=clock, deadline=deadline)
     offset = state.get('offset', 0) % len(ids) if only_tickers is None else 0
-    order = ids[offset:] + ids[:offset]
+    # On a full-market run process each issuer's newest outstanding filing
+    # before older history. Keep the persistent offset in universe coordinates,
+    # even when the second pass contains only a small subset of companies.
+    order = deque(ids[offset:] + ids[:offset])
+    positions = {ticker:i for i,ticker in enumerate(ids)}
+    visited = set()
+    visits = 0
     result = dict(expectedCompanies=len(universe), attemptedCompanies=0, parsedFilings=0, errorCodes=[])
     mapping, dirty_data, dirty_state = None, False, False
     fatal = None
@@ -273,9 +280,10 @@ def collect(root, key, as_of, *, seconds=1200, only_tickers=None, limit=None, fe
             dirty_state = False
 
     last_save_at = clock()
-    for i, ticker in enumerate(order):
+    while order:
         if clock() >= deadline or (limit is not None and result['attemptedCompanies'] >= limit):
             break
+        ticker = order.popleft()
         s = state['issuers'].get(ticker, {})
         company = universe[ticker]
         annuals = financials.get(ticker, {})
@@ -288,10 +296,19 @@ def collect(root, key, as_of, *, seconds=1200, only_tickers=None, limit=None, fe
         pending = [f for f in reports if _due(parsed.get(f['period']['periodEnd'], {}), _fingerprint(rows, basis, f), as_of)]
         if s.get('retryAfter', '') > as_of or (not rediscover and not pending):
             continue
-        result['attemptedCompanies'] += 1
-        try:
-            if mapping is None:
+        if mapping is None:
+            try:
                 mapping = corporation_map(client.get('corpCode.xml'))
+            except DartError as exc:
+                # This file is shared across all companies. Do not download it
+                # thousands of times or put individual issuers on cooldown.
+                result['errorCodes'].append(exc.code)
+                fatal = exc.code
+                break
+        visited.add(ticker)
+        visits += 1
+        result['attemptedCompanies'] = len(visited)
+        try:
             code = mapping.get(ticker)
             if not code:
                 # Stock codes may be reused. Never attribute another issuer's filings.
@@ -318,16 +335,25 @@ def collect(root, key, as_of, *, seconds=1200, only_tickers=None, limit=None, fe
                             parsed = {}
                             dirty_data = True
                     s.update(indexedAt=as_of, corpCode=code, reports=reports, parsed=parsed)
+                handled, deferred = False, False
                 for f in reports:
                     end = f['period']['periodEnd']
                     fingerprint = _fingerprint(rows, basis, f)
                     if not _due(parsed.get(end, {}), fingerprint, as_of):
                         continue
+                    if handled and only_tickers is None and limit is None:
+                        order.append(ticker)
+                        deferred = True
+                        break
+                    handled = True
                     try:
                         doc = read_document(client.get('document.xml', rcept_no=f['rcept_no']), f['rcept_no'], code)
                         entry = data['bundles'].get(ticker, {})
                         old_descriptions = entry.get('businessDivisions')
-                        new_descriptions = _divisions(old_descriptions, division_parser(doc, f), f)
+                        try:
+                            new_descriptions = _divisions(old_descriptions, division_parser(doc, f), f)
+                        except (ValueError, TypeError, KeyError, IndexError, ArithmeticError) as exc:
+                            raise DartError('division_table_parse', 'Unsupported business description table') from exc
                         if new_descriptions != old_descriptions:
                             if new_descriptions:
                                 entry['businessDivisions'] = new_descriptions
@@ -369,7 +395,8 @@ def collect(root, key, as_of, *, seconds=1200, only_tickers=None, limit=None, fe
                         recent = (day-date.fromisoformat(f['rcept_dt'])).days<45
                         parsed[end]['reviewAfter'] = (day+timedelta(days=7 if recent else 90)).isoformat()
                     result['parsedFilings'] += 1
-                s['status'] = ('partial' if any(parsed.get(f['period']['periodEnd'], {}).get('status')=='retry' for f in reports)
+                s['status'] = ('pending' if deferred else
+                               'partial' if any(parsed.get(f['period']['periodEnd'], {}).get('status')=='retry' for f in reports)
                                else 'checked' if reports else 'no_annual_report')
             s.pop('retryAfter', None)
             s.pop('errorCode', None)
@@ -383,19 +410,45 @@ def collect(root, key, as_of, *, seconds=1200, only_tickers=None, limit=None, fe
         finally:
             state['issuers'][ticker] = s
             if only_tickers is None:
-                state['offset'] = (offset + i + (0 if fatal else 1)) % len(ids)
+                state['offset'] = (positions[ticker] + (0 if fatal else 1)) % len(ids)
             dirty_state = True
-        if fatal or clock() - last_save_at >= 90 or result['attemptedCompanies'] % 15 == 0:
+        if fatal or clock() - last_save_at >= 90 or visits % 15 == 0:
             flush()
             last_save_at = clock()
         if fatal:
             break
     flush()
     result.update(apiCalls=client.calls, checkedCompanies=sum(s.get('status') == 'checked' for s in state['issuers'].values()),
+                  indexedCompanies=sum(bool(s.get('indexedAt')) for s in state['issuers'].values()),
                   companiesWithData=sum(bool(b.get('periods')) for b in data['bundles'].values()),
                   companiesWithDivisionDescriptions=sum(bool(b.get('businessDivisions',{}).get('items')) for b in data['bundles'].values()),
                   errorCodes=sorted(set(result['errorCodes'])), fatal=fatal)
     return result
+
+
+def collection_summary(result):
+    """Safe Actions report. Never include an authenticated URL or provider message."""
+    hints = {
+        '010': '저장소 Actions Secret DART_API_KEY의 유효성을 확인하세요.',
+        '011': 'DART 인증키 사용이 중지됐습니다.',
+        '012': 'DART 인증키에 등록된 허용 IP를 확인하세요.',
+        '020': 'DART 일일 한도에 도달했습니다. 다음 실행에서 이어집니다.',
+        '901': 'DART 정보 제공 동의 갱신이 필요합니다.',
+        'budget_exhausted': '이번 실행의 수집 시간이 끝났습니다. 다음 실행에서 이어집니다.',
+        'network': 'DART에 연결할 수 없어 재시도를 예약했습니다.',
+        'http': 'DART 서버에 요청을 완료하지 못했습니다.',
+    }
+    lines = [
+        '## DART 연간 제품·사업부 매출 비중',
+        '',
+        f"- 보고서 목록 확인 누계 {result['indexedCompanies']:,} / {result['expectedCompanies']:,}개사",
+        f"- 매출 비중 보유 {result['companiesWithData']:,}개사",
+        f"- 이번 실행 대상 {result['attemptedCompanies']:,}개사 · 처리한 보고서 {result['parsedFilings']:,}건",
+        f"- DART 조회 {result['apiCalls']:,}회",
+    ]
+    for code in result['errorCodes']:
+        lines.append(f"- `{code}` {hints.get(code, '다음 실행에서 다시 확인합니다.')}")
+    return '\n'.join(lines) + '\n'
 
 
 def main():
@@ -413,6 +466,9 @@ def main():
     except ValueError as exc:
         ap.exit(2, str(exc) + '\n')
     print(json.dumps(result, ensure_ascii=True))
+    if os.environ.get('GITHUB_STEP_SUMMARY'):
+        with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as out:
+            out.write(collection_summary(result))
     # Finite budgets are expected for a full-market backfill and are resumable.
     return int(any(code != 'budget_exhausted' for code in result['errorCodes']))
 

@@ -44,6 +44,40 @@ def source(ticker):
     return {'label':'네이버 증권 기업분석 · 확정 연간 실적',
             'url':f'https://navercomp.wisereport.co.kr/company/c1010001.aspx?cmp_cd={ticker}'}
 
+def _quote_extras(rows, price):
+    """Use only explicitly labelled, KRW-denominated fields on this quote date."""
+    ranges, changes = [], []
+    for row in rows:
+        if len(row) != 2 or row[0]['tag'] != 'th' or row[1]['tag'] != 'td':
+            continue
+        label = ''.join(row[0]['text'].split()).casefold()
+        if label in ('52weeks최고/최저', '52주최고/최저'):
+            ranges.append(row[1]['text'])
+        elif label == '주가/전일대비/수익률':
+            changes.append(row[1]['text'].replace('−', '-'))
+
+    fields = {}
+    # Accept grouped thousands or plain integers; do not silently remove bad separators.
+    won = r'(?:[0-9]{1,3}(?:,[0-9]{3}){1,3}|[0-9]{1,12})'
+    if len(ranges) == 1:
+        pair = re.fullmatch(rf'({won})\s*원\s*/\s*({won})\s*원', ranges[0])
+        if pair:
+            high, low = (_number(value) for value in pair.groups())
+            if 0 < low <= price <= high:
+                fields.update(high52=high, low52=low)
+
+    if len(changes) == 1:
+        change = re.fullmatch(
+            rf'{won}\s*원\s*/\s*([+-]?{won})\s*원\s*/\s*([+-]?[0-9]{{1,5}}(?:\.[0-9]{{1,4}})?)\s*%',
+            changes[0])
+        if change:
+            delta, pct = (_number(value.lstrip('+')) for value in change.groups())
+            previous = price - delta
+            # Exclude ambiguous signs and inconsistent splits, while allowing rounding to 0.01%p.
+            if previous > 0 and abs(100 * delta / previous - pct) <= 0.005001:
+                fields['changePct'] = pct
+    return fields
+
 def parse_quote_page(page,ticker,as_of,stamp):
     block=re.search(r'<table\b[^>]*\bid="cTB11"[^>]*>.*?</table>',page,re.S|re.I)
     if not block: raise PublicDataError('quote_schema')
@@ -58,8 +92,12 @@ def parse_quote_page(page,ticker,as_of,stamp):
     if not price or not cap: raise PublicDataError('quote_unit')
     price_value=_number(price[1]); cap_value=_number(cap[1])
     if not price_value or not cap_value or price_value<=0 or cap_value<=0: raise PublicDataError('quote_value')
+    extras = _quote_extras(parser.tables[0], price_value)
+    label = '네이버 증권 · 종가·시가총액'
+    if 'high52' in extras: label += '·52주 최고/최저'
+    if 'changePct' in extras: label += '·등락률'
     return {'price':price_value,'marketCap':round(cap_value*1e8),'asOf':day,'marketCapAsOf':day,
-            'observedAt':stamp,'priceBasis':'provider_unspecified','source':{**source(ticker),'label':'네이버 증권 · 종가·시가총액'}}
+            'observedAt':stamp,'priceBasis':'provider_unspecified','source':{**source(ticker),'label':label},**extras}
 
 def parse_actual_table(body, ticker, as_of, stamp):
     parser=Tables(); parser.feed(body.decode('utf-8-sig') if isinstance(body,bytes) else body)

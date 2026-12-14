@@ -8,7 +8,7 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'scripts'))
-from collect_annual_mix import collect, annual_filings, with_revenue_reference
+from collect_annual_mix import collect, annual_filings, with_revenue_reference, collection_summary
 from refresh_dart import DartClient, DartError
 
 
@@ -99,6 +99,52 @@ class AnnualCollectorTests(unittest.TestCase):
         self.assertEqual(self.run_collect()['apiCalls'],0)
         self.assertEqual(self.run_collect(day='2026-12-18')['parsedFilings'],0)
         self.assertEqual(self.rows[0]['revenue'],2021)
+
+    def test_latest_filing_for_each_issuer_before_history_and_resume_after_cutoff(self):
+        self.transport.reports['00000002'] = [filing(2022,2,code='00000002')]
+        self.write('market-financials', dict(bundles={t:dict(basis='CFS', financials=self.rows)
+                                                      for t in ('000001','000002')}))
+        now = [0]
+        def source(endpoint,params):
+            result = self.transport(endpoint,params)
+            if endpoint=='document.xml' and params['rcept_no']==filing(2022,2)['rcept_no']:
+                now[0] = 11
+                return archive(params['rcept_no']+'.xml', '<DOCUMENT><COMPANY-NAME AREGCIK="00000002"/></DOCUMENT>')
+            return result
+        result = collect(self.root, 'a'*40, '2026-12-10', fetcher=source, sleep=lambda _: None,
+                         seconds=10, clock=lambda:now[0], parser=parser)
+        self.assertEqual((result['attemptedCompanies'],result['companiesWithData'],result['parsedFilings']),(2,2,2))
+        self.assertEqual([p['year'] for p in self.periods()],[2022])
+        states = self.read('annual-mix-state')['issuers']
+        self.assertEqual(states['000001']['status'],'pending')
+        self.assertEqual(states['000002']['status'],'checked')
+        self.transport.calls.clear()
+        resumed = self.run_collect()
+        self.assertEqual((resumed['checkedCompanies'],resumed['parsedFilings']),(2,1))
+        self.assertEqual([p['rcept_no'] for e,p in self.transport.calls if e=='document.xml'],[filing(2021)['rcept_no']])
+
+    def test_provider_map_failure_stops_once_without_checkpoint_or_secret(self):
+        calls = []
+        def offline(endpoint,params):
+            calls.append(endpoint)
+            return b'<result><status>012</status></result>'
+        result=collect(self.root,'a'*40,'2026-12-10',fetcher=offline,sleep=lambda _:None)
+        self.assertEqual(calls,['corpCode.xml'])
+        self.assertEqual((result['fatal'],result['attemptedCompanies']),('012',0))
+        self.assertFalse((self.root/'config/annual-mix-state.json').exists())
+        message = collection_summary(result)
+        self.assertIn('012',message)
+        self.assertIn('IP',message)
+        self.assertNotIn('a'*40,message)
+
+    def test_division_error_does_not_prevent_later_filings(self):
+        def bad_description(doc,f):
+            if f['period']['year']==2022:
+                raise IndexError('malformed source')
+        result = self.run_collect(division_parser=bad_description)
+        self.assertEqual(result['errorCodes'],['division_table_parse'])
+        self.assertEqual([p['year'] for p in self.periods()],[2021])
+        self.assertEqual(self.run_collect(day='2026-12-11')['parsedFilings'],1)
 
     def test_quota_mid_issuer_resumes_outstanding_receipt_and_retains_success(self):
         missing = filing(2021)['rcept_no']

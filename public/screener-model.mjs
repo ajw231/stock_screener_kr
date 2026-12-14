@@ -1,5 +1,5 @@
 const isNumber = value => typeof value === 'number' && Number.isFinite(value);
-const numericKeys = new Set(['marketCap','revenue','operatingProfit','netIncome','opm','revenueYoy','operatingYoy','per','pbr','perPercentile','pbrPercentile']);
+const numericKeys = new Set(['marketCap','revenue','operatingProfit','netIncome','opm','revenueYoy','operatingYoy','per','pbr','perPercentile','pbrPercentile','ttmPer','price','marginDelta','salesCagr3','profitCagr3','cash','debtRatio','roe','drawdown12m','drawdown52','sectorPer','changePct','fcf','ocf']);
 const threshold = value => value === '' || value === null || value === undefined ? null : Number(value);
 const normalizedLabel = value => String(value ?? '').normalize('NFKC').toLocaleLowerCase('ko-KR').replace(/\s+/gu,'');
 const nonProductLabels = new Set(['합계','소계','총계','계','전체','총매출액','총매출','매출합계','매출액합계','연결매출액','total','subtotal','grandtotal']);
@@ -40,12 +40,22 @@ export function screenRows(rows, filters = {}, sort = { key:'marketCap', directi
   const query = String(filters.query || '').trim().toLocaleLowerCase('ko-KR');
   const mixFilter = revenueMixFilter(filters);
   if (mixFilter.active && !mixFilter.valid) return [];
-  const limits = Object.fromEntries(['capMin','capMax','revenueYoyMin','operatingYoyMin','opmMin','perMax','pbrMax','perPercentileMax','pbrPercentileMax'].map(key => [key, threshold(filters[key])]));
+  const limits = Object.fromEntries(['capMin','capMax','revenueYoyMin','operatingYoyMin','opmMin','perMax','pbrMax','perPercentileMax','pbrPercentileMax','ttmMax','marginMin','roeMin'].map(key => [key, threshold(filters[key])]));
   if (Object.values(limits).some(value => value !== null && !Number.isFinite(value))) return [];
   if (limits.capMin !== null && limits.capMax !== null && limits.capMin > limits.capMax) return [];
   const atLeast = (value, bound, factor = 1) => bound === null || (isNumber(value) && value >= bound * factor);
   const atMost = (value, bound, factor = 1) => bound === null || (isNumber(value) && value <= bound * factor);
   const filtered = rows.filter(row => {
+    switch(filters.preset) {
+      case 'accel':
+        if (!isNumber(row.previousOperatingYoy) || !isNumber(row.operatingYoy) || row.operatingYoy<=0 || row.operatingYoy<=row.previousOperatingYoy) return false;
+        break;
+      case 'turn': if (row.operatingGrowthStatus!=='흑자전환') return false; break;
+      case 'cheap': if (!atMost(row.perPercentile,20) || !isNumber(row.per) || row.per<=0) return false; break;
+      case 'peak': if (!atLeast(row.drawdown12m,-5)) return false; break;
+      case 'quality': if (!atLeast(row.revenueYoy,20) || !atLeast(row.opm,15)) return false; break;
+      case 'star': if (!filters.stars?.includes(row.ticker)) return false; break;
+    }
     if (query && !`${row.name} ${row.ticker}`.toLocaleLowerCase('ko-KR').includes(query)) return false;
     if (filters.market && filters.market !== 'all' && row.market !== filters.market) return false;
     if (filters.sector && filters.sector !== 'all' && row.sector !== filters.sector) return false;
@@ -57,6 +67,7 @@ export function screenRows(rows, filters = {}, sort = { key:'marketCap', directi
     return atLeast(row.marketCap, limits.capMin, 1e9) && atMost(row.marketCap, limits.capMax, 1e9)
       && atLeast(row.revenueYoy, limits.revenueYoyMin) && atLeast(row.operatingYoy, limits.operatingYoyMin) && atLeast(row.opm, limits.opmMin)
       && atMost(ttmPer(row), limits.perMax) && atMost(row.pbr,limits.pbrMax)
+      && atMost(row.ttmPer,limits.ttmMax) && atLeast(row.marginDelta,limits.marginMin) && atLeast(row.roe,limits.roeMin)
       && atMost(row.perPercentile,limits.perPercentileMax) && atMost(row.pbrPercentile,limits.pbrPercentileMax);
   });
   const key = ['name','ticker','market','sector','financialPeriod',...numericKeys].includes(sort.key) ? sort.key : 'marketCap';

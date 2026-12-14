@@ -6,8 +6,8 @@
 <body>
 <a href="#main" class="skip-link">본문으로 이동</a>
 <header class="site-header">
-  <a class="brand" href="#screener-view">종목 스크리너</a>
-  <nav class="navigation" aria-label="주요 메뉴"><a href="#screener-view" data-view="screener" class="nav-current">종목 검색</a><a href="#company-overview" data-view="overview">기업 개요</a><a href="#financials" data-view="dashboard">실적·밸류</a></nav>
+  <a class="brand" href="#screener-view"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path fill="#1955dc" d="M1 23V13l6-3v13zm9 0V7l6-3v19zm9 0V10l6-3v16z"/></svg><span>Equity Snapshot</span></a>
+  <nav class="navigation" aria-label="주요 메뉴"><a href="#screener-view" data-view="screener" class="nav-current">종목 스크리너</a><a href="#company-overview" data-view="overview">기업 개요</a><a href="#financials" data-view="dashboard">실적·밸류</a></nav>
   <details class="recent-menu"><summary>최근 종목</summary><div class="recent-popover"><div class="watchlist-heading"><span id="watchlist-label">최근 확인한 기업</span><span id="company-count">0</span></div><div id="watchlist" class="watchlist"></div></div></details>
   <div class="top-actions"><a href="#sources" id="connection-badge" class="connection-badge">자료 확인 중</a><label><span class="sr-only">데이터 모드</span><select id="mode"><option value="live">실제 데이터</option><option value="demo">샘플</option></select></label></div>
 </header>
@@ -16,40 +16,68 @@
   <div class="page-heading"><div><p class="eyebrow" id="page-eyebrow">MARKET SCREENER</p><h1 id="page-title">종목 검색</h1><p class="muted" id="page-description">코스피·코스닥 · 실적 조건으로 찾기</p></div><div class="heading-actions"><button id="open-screener" class="quiet" hidden>종목 목록</button><button id="download" class="quiet" hidden>기업 CSV</button></div></div>
   <div id="notice" class="notice" role="status">샘플 미리보기 · 가상 기업과 수치로 구성한 화면입니다.</div>
   <section id="screener-view" aria-labelledby="screener-title">
-    <div class="screener-intro"><div><h2 id="screener-title">종목 스크리너</h2><p id="universe-note" class="muted">종목 목록과 데이터 범위를 확인하는 중입니다.</p></div><button id="screen-download" class="quiet" disabled>검색 결과 CSV</button></div>
-    <div id="coverage-cards" class="coverage-cards" aria-label="실제 데이터 제공 범위"></div>
-    <form id="screener-filters" class="screener-filters" role="search" aria-label="종목 조건 검색">
-      <label class="screen-query">기업명 / 종목코드<input id="screen-query" type="search" placeholder="기업명 또는 6자리 종목코드" autocomplete="off"></label>
-      <label class="screen-sector-field">업종<select id="screen-sector"><option value="all">전체 업종</option></select></label>
-      <label>제품·사업부명 <small>최근 연간 공시</small><input id="screen-mix-query" type="search" placeholder="예: 메모리" autocomplete="off" aria-describedby="screen-mix-note"></label>
-      <label>해당 항목 매출 비중 최소 <small>%</small><input id="screen-mix-min" type="number" min="0" max="100" step="any" placeholder="이름 검색 시 기본 30" aria-describedby="screen-mix-note"></label>
-      <label>시가총액 최소 <small>십억원</small><input id="screen-cap-min" type="number" min="0" step="any" placeholder="제한 없음"></label>
-      <label>시가총액 최대 <small>십억원</small><input id="screen-cap-max" type="number" min="0" step="any" placeholder="제한 없음"></label>
-      <label>매출 성장률 최소 <small>% · YoY</small><input id="screen-growth-min" type="number" step="any" placeholder="예: 10"></label>
-      <label>이익 성장률 최소 <small>% · 영업이익 YoY</small><input id="screen-profit-growth-min" type="number" step="any" placeholder="예: 20"></label>
-      <label>영업이익률 최소 <small>%</small><input id="screen-opm-min" type="number" step="any" placeholder="예: 15"></label>
-      <label>PER 최대 <small>배 · 최근 연간 실적</small><input id="screen-per-max" type="number" min="0" step="any" placeholder="예: 20"></label>
-      <label>PBR 최대 <small>배 · 최근 연간 실적</small><input id="screen-pbr-max" type="number" min="0" step="any" placeholder="예: 1.5"></label>
-      <label>PER 과거 위치 최대 <small>% · 낮을수록 과거 대비 낮음</small><input id="screen-per-position" type="number" min="0" max="100" step="any" placeholder="예: 30"></label>
-      <label>PBR 과거 위치 최대 <small>% · 낮을수록 과거 대비 낮음</small><input id="screen-pbr-position" type="number" min="0" max="100" step="any" placeholder="예: 30"></label>
-      <div class="filter-actions"><span>빈칸은 제한 없음</span><button id="screen-reset" type="button" class="quiet">초기화</button></div>
-      <details class="screen-extra"><summary>추가 조건 · 시장 / 데이터 제공 범위</summary><div>
-        <label>시장<select id="screen-market"><option value="all">코스피 + 코스닥</option><option value="KOSPI">코스피</option><option value="KOSDAQ">코스닥</option></select></label>
+    <div class="desk-title">
+      <h2 id="screener-title">국내 주식</h2><span id="screen-result-count" role="status">불러오는 중</span>
+      <span id="market-stamp"></span>
+      <div class="desk-actions">
+        <button id="screen-compare" class="xl-btn"><svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="m15 3 4 4-4 4M4 7h15m-10 6-4 4 4 4m11-4H5"/></svg>종목 비교<span id="compare-count"></span></button>
+        <button id="screen-saved" class="xl-btn"><svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M6 21V5q0-2 2-2h8q2 0 2 2v16l-6-4Z"/></svg>저장 조건</button>
+        <button id="screen-download" class="xl-btn" aria-label="검색 결과 CSV 다운로드" title="검색 결과 CSV 다운로드" disabled><svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg><span>CSV</span></button>
+      </div>
+    </div>
+    <form id="screener-filters" role="search" aria-label="종목 조건 검색">
+      <div class="desk-filters">
+        <label class="desk-search"><svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.25"/><path d="m16 16 5 5"/></svg><input id="screen-query" type="search" aria-label="기업명 / 종목코드" placeholder="기업명 또는 종목코드 검색" autocomplete="off"><kbd>/</kbd></label>
+        <label><span class="sr-only">시장</span><select id="screen-market"><option value="all">전체 시장</option><option value="KOSPI">코스피</option><option value="KOSDAQ">코스닥</option></select></label>
+        <label><span class="sr-only">업종</span><select id="screen-sector"><option value="all">전체 업종</option></select></label>
+        <button class="xl-btn" id="more-filters" aria-controls="advanced" aria-expanded="false" type="button"><svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M3 7h6m4 0h8M3 17h10m4 0h4"/><circle cx="11" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>상세 필터<span id="filter-count"></span></button>
+        <button class="xl-btn" id="screen-reset" type="button" title="모든 조건 초기화"><svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg><span>초기화</span></button>
+      </div>
+      <div id="advanced" hidden>
+        <div class="advanced-grid"><label>시총 최소 <small>십억원</small><input id="screen-cap-min" type="number" step="any" min="0" placeholder="제한 없음"></label>
+          <label>시총 최대 <small>십억원</small><input id="screen-cap-max" type="number" step="any" min="0" placeholder="제한 없음"></label>
+          <label>매출 증가율 최소 <small>전년 대비 %</small><input id="screen-growth-min" type="number" step="any"  placeholder="제한 없음"></label>
+          <label>영업이익 증가율 최소 <small>전년 대비 %</small><input id="screen-profit-growth-min" type="number" step="any"  placeholder="제한 없음"></label>
+          <label>영업이익률 최소 <small>%</small><input id="screen-opm-min" type="number" step="any"  placeholder="제한 없음"></label>
+          <label>영업이익률 개선 <small>최소 %p</small><input id="screen-margin-min" type="number" step="any"  placeholder="제한 없음"></label>
+          <label>연간 PER 최대 <small>배</small><input id="screen-per-max" type="number" step="any" min="0" placeholder="제한 없음"></label>
+          <label>PBR 최대 <small>배</small><input id="screen-pbr-max" type="number" step="any" min="0" placeholder="제한 없음"></label>
+          <label>PER 위치 최대 <small>%</small><input id="screen-per-position" type="number" step="any" min="0" max="100" placeholder="제한 없음"></label>
+          <label>PBR 위치 최대 <small>%</small><input id="screen-pbr-position" type="number" step="any" min="0" max="100" placeholder="제한 없음"></label>
+          <label>TTM PER 최대 <small>배</small><input id="screen-ttm-max" type="number" step="any" min="0" placeholder="제한 없음"></label>
+          <label>연간 ROE 최소 <small>%</small><input id="screen-roe-min" type="number" step="any"  placeholder="제한 없음"></label></div>
+        <div class="advanced-grid disclosures">
+        <label>제품·사업부명 <small>최근 연간 공시</small><input id="screen-mix-query" type="search" placeholder="예: 메모리" autocomplete="off" aria-describedby="screen-mix-note"></label>
+        <label>해당 항목 매출 비중 최소 <small>%</small><input id="screen-mix-min" type="number" min="0" max="100" step="any" placeholder="이름 검색 시 기본 30" aria-describedby="screen-mix-note"></label>
         <label>자료<select id="screen-coverage"><option value="all">전체 종목</option><option value="financials">실적 제공</option><option value="valuation">PER 또는 PBR 추이 제공</option><option value="missing">실적 미확보</option></select></label>
         <label class="checkbox-label"><input id="screen-profitable" type="checkbox">영업이익 흑자만</label>
-      </div></details>
+        </div>
+        <div class="advanced-note"><p id="screen-mix-note"></p><button class="xl-btn blue" type="button" id="apply-filters">결과 보기</button></div>
+      </div>
     </form>
-    <p id="screen-mix-note" class="screen-definition"></p>
-    <p class="screen-definition">성장률은 최근 실적의 전년 동기 대비입니다. 적자 전환·흑자 전환은 별도 표시하며, 숫자 조건을 적용하면 해당 지표가 없는 종목은 제외됩니다. 업종은 거래소 업종·주요 제품을 묶은 간편 분류입니다.</p>
-    <div class="screen-results-heading"><p id="screen-result-count" role="status">불러오는 중</p><label>정렬<select id="screen-sort"><option value="marketCap:desc">시가총액 높은 순</option><option value="marketCap:asc">시가총액 낮은 순</option><option value="revenueYoy:desc">매출 성장률 높은 순</option><option value="operatingYoy:desc">이익 성장률 높은 순</option><option value="opm:desc">영업이익률 높은 순</option><option value="per:asc">PER 낮은 순</option><option value="pbr:asc">PBR 낮은 순</option><option value="perPercentile:asc">PER 과거 위치 낮은 순</option><option value="pbrPercentile:asc">PBR 과거 위치 낮은 순</option><option value="name:asc">기업명 순</option></select></label></div>
-    <div class="table-card screen-table-wrap"><div id="screen-table" class="table-scroll" tabindex="0" aria-label="종목 스크리닝 결과"></div><div id="screen-empty" class="table-empty" hidden></div></div>
+    <div class="presets" aria-label="빠른 조건"><button data-preset="all" aria-pressed="true">전체 종목</button><button data-preset="accel" aria-pressed="false">실적 가속</button><button data-preset="turn" aria-pressed="false">흑자 전환</button><button data-preset="cheap" aria-pressed="false">과거 저PER</button><button data-preset="peak" aria-pressed="false">고점 근접</button><button data-preset="quality" aria-pressed="false">고성장·고마진</button><button data-preset="star" aria-pressed="false"><svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="m12 2 3.05 6.2 6.85 1-4.95 4.8 1.17 6.8L12 17.6l-6.12 3.2 1.17-6.8L2.1 9.2l6.85-1Z"/></svg>관심종목</button></div>
+    <div id="active-conditions" hidden></div>
+    <div class="list-tools">
+      <div class="list-views" aria-label="표 항목"><button data-list="0" aria-pressed="true">종합</button><button data-list="1" aria-pressed="false">성장성</button><button data-list="2" aria-pressed="false">수익성</button><button data-list="3" aria-pressed="false">밸류에이션</button><button data-list="4" aria-pressed="false">재무건전성</button></div>
+      <div class="list-ops">
+        <label><span class="sr-only">정렬</span><select id="screen-sort"><option value="marketCap:desc">시가총액 높은 순</option><option value="marketCap:asc">시가총액 낮은 순</option><option value="revenueYoy:desc">매출 성장률 높은 순</option><option value="operatingYoy:desc">이익 성장률 높은 순</option><option value="opm:desc">영업이익률 높은 순</option><option value="per:asc">PER 낮은 순</option><option value="pbr:asc">PBR 낮은 순</option><option value="perPercentile:asc">PER 과거 위치 낮은 순</option><option value="pbrPercentile:asc">PBR 과거 위치 낮은 순</option><option value="name:asc">기업명 순</option></select></label>
+        <button class="xl-btn" id="screen-columns" aria-label="표시 열 설정" title="표시 열 설정"><svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16m6-16v16"/></svg><span>열 편집</span></button>
+      </div>
+    </div>
+        <div class="table-card screen-table-wrap"><div id="screen-table" class="table-scroll" tabindex="0" aria-label="종목 스크리닝 결과"></div><div id="screen-empty" class="table-empty" hidden></div></div>
     <div class="screen-pagination"><span id="screen-page-summary"></span><div><button id="screen-prev" class="quiet" disabled>이전</button><span id="screen-page" aria-live="polite">1 / 1</span><button id="screen-next" class="quiet" disabled>다음</button></div></div>
-    <p id="universe-source" class="footnote"></p>
+    <details class="desk-meta" id="desk-meta"><summary>데이터 범위 및 산출 기준</summary>
+    <p id="universe-note"></p><div id="coverage-cards" class="coverage-cards" aria-label="실제 데이터 제공 범위"></div>
+    <p>성장률은 최근 실적의 전년 동기 대비입니다. 적자 전환·흑자 전환은 별도 표시하며, 수치 조건을 적용하면 해당 지표가 없는 종목은 제외합니다. 업종은 거래소 업종과 주요 제품을 묶은 간편 분류입니다.</p>
+    <p>연간 PER·PBR은 최근 확정 연간 실적 기준입니다. TTM PER은 시가총액을 최근 네 분기 지배순이익 합계로 나눈 값이며, 별도 기준은 당기순이익을 사용합니다. 업종 PER은 같은 결산연도·회계 기준의 양수 PER이 3개 이상인 경우의 중앙값입니다.</p>
+    <p>과거 위치는 2021년 이후 현재 배수 이하인 월별 관측치의 비율입니다. 연간 ROE는 순이익을 기초·기말 평균 자본으로 나눈 값입니다. 월말 고점은 최근 12개월 월말 종가 기준입니다.</p>
+    <div id="universe-source" class="footnote"></div></details>
+    <dialog id="desk-pop" aria-labelledby="pop-title"><div class="pop-heading"><h2 id="pop-title"></h2><button id="pop-close" aria-label="닫기">×</button></div><div id="pop-body"></div></dialog>
   </section>
   <div id="company-detail" hidden>
   <section id="overview" class="company-bar" aria-label="선택 기업"><div class="company-identity"><div id="company-symbol" class="company-symbol" aria-hidden="true"></div><div><div class="company-title"><h2 id="company-name">기업 선택</h2><span id="company-basis" class="pill">연결</span></div><p id="company-meta" class="muted"></p></div></div><div class="search-wrap"><label for="search" class="sr-only">기업명 또는 종목코드 검색</label><div class="search-field"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="기업명 또는 종목코드 검색" autocomplete="off"></div><select id="company" aria-label="기업 선택"></select></div></section>
   <p id="search-count" class="search-count"></p>
-  <section class="summary" aria-label="기업과 데이터 요약"><div><span>현재가</span><strong id="price">—</strong></div><div><span>시가총액</span><strong id="market-cap">—</strong></div><div><span>실적 PER</span><strong id="summary-per">—</strong></div><div><span>실적 PBR</span><strong id="summary-pbr">—</strong></div></section>
+  <section class="summary" aria-label="기업과 데이터 요약"><div><span>현재가</span><strong id="price">—</strong></div><div><span>시가총액</span><strong id="market-cap">—</strong></div><div><span id="annual-per-label">연간 PER</span><strong id="summary-per">—</strong></div><div title="시가총액을 최근 연속 4개 분기 순이익의 합으로 나눈 값입니다. 연결 기준은 지배주주 순이익을 적용합니다."><span>TTM PER</span><strong id="summary-ttm">—</strong></div><div title="같은 업종에서 실적 연도와 연결·별도 기준이 같은 기업의 양수 PER 중앙값입니다. 3개 이상일 때 표시합니다."><span id="sector-per-label">업종 PER 중앙값</span><strong id="summary-sector">—</strong></div><div><span id="annual-pbr-label">연간 PBR</span><strong id="summary-pbr">—</strong></div></section>
   <div class="company-tabs" role="tablist" aria-label="기업 보기"><button id="tab-overview" role="tab" aria-selected="true" aria-controls="company-overview" tabindex="0" data-company-view="overview">기업 개요</button><button id="tab-dashboard" role="tab" aria-selected="false" aria-controls="dashboard-view" tabindex="-1" data-company-view="dashboard">실적 대시보드</button><span>확정 실적 기준</span></div>
   <section id="company-overview" role="tabpanel" aria-labelledby="tab-overview" tabindex="0">
     <article class="profile-intro"><p class="eyebrow">BUSINESS AT A GLANCE</p><h2 id="profile-headline">기업 개요를 불러오는 중입니다.</h2><p id="profile-summary" class="profile-summary"></p><details class="profile-original"><summary>사업 설명 원문 더 보기</summary><div id="profile-details" class="profile-details"></div></details><div id="profile-provenance" class="profile-provenance"></div></article>
@@ -57,14 +85,20 @@
       <section class="annual-profile-chart" aria-labelledby="annual-overview-heading"><div class="annual-heading"><h3 id="annual-overview-heading">연간 매출 비중</h3><label class="annual-series-choice" id="profile-series-label" hidden>공시 구분<select id="profile-annual-series"></select></label></div><div id="profile-annual-mix"></div></section>
       <section class="annual-business" aria-labelledby="profile-business-heading"><h3 id="profile-business-heading">사업부별 설명</h3><div id="profile-businesses" class="business-list"></div><p id="division-source" class="footnote"></p></section>
     </div>
-    <div class="profile-next"><span>사업을 확인했다면 실적과 현재 밸류에이션을 살펴보세요.</span><button id="view-dashboard" class="quiet">실적 대시보드 보기</button></div>
+    <div class="profile-next"><button id="view-dashboard" class="quiet">실적 대시보드 보기</button></div>
   </section>
-  <article id="company-brief" class="company-brief" hidden><span>주요 사업</span><h2 id="company-brief-headline"></h2><p id="company-brief-copy"></p></article>
+  <article id="company-brief" class="company-brief" hidden><h2 id="company-brief-headline">주요 사업</h2><p id="company-brief-copy"></p></article>
   <div id="dashboard-view" role="tabpanel" aria-labelledby="tab-dashboard" tabindex="0" hidden>
   <div id="dashboard-unavailable" class="coverage-message" hidden><h2>이 기업의 실적 자료는 아직 준비되지 않았습니다.</h2><p>종목 스크리너의 ‘실적 제공’ 조건을 선택하면 현재 자료가 있는 기업을 확인할 수 있습니다.</p><button class="quiet" id="open-covered-company">실적 있는 종목 찾기</button></div>
   <div id="dashboard-content">
+<section id="financials" aria-labelledby="financials-title"><div class="section-heading"><div><h2 id="financials-title">주가와 실적</h2><p id="period-label" class="muted">2021년부터 · 실제 실적</p></div><div class="toolbar"><div class="segment" aria-label="실적 기간"><button data-frequency="annual" aria-pressed="true">연간</button><button data-frequency="quarterly" aria-pressed="false">분기</button></div><button id="refresh" class="quiet" title="저장된 최신 수집 데이터를 다시 읽습니다">새로 읽기</button></div></div>
+  <div class="grid detail-charts" aria-label="기업 분석 차트">
+    <article class="panel" id="monthly-panel" hidden><div class="panel-top"><h3>주가</h3><div class="segment" aria-label="주가 조회 기간"><button type="button" data-months="12" aria-pressed="false">1년</button><button type="button" data-months="36" aria-pressed="false">3년</button><button type="button" data-months="0" aria-pressed="true">전체</button></div></div><div class="kpi" id="monthly-kpi"></div><div class="chart" id="monthly-chart"></div><div class="legend" id="monthly-legend"></div></article>
+    <article class="panel"><div class="panel-top"><h3>매출액</h3><select id="revenue-line" aria-label="매출 차트 보조 지표"><option value="revenueYoy">YoY</option><option value="gpm">GPM</option></select></div><div id="revenue-kpi" class="kpi"></div><div id="revenue-chart" class="chart"></div><div class="legend"><span class="bar-key">실적</span><span id="revenue-legend" class="line-key">YoY</span></div></article>
+    <article class="panel"><div class="panel-top"><h3 id="profit-title">영업이익</h3><select id="profit-type" aria-label="이익 지표 선택"><option value="operatingProfit">영업이익</option><option value="netIncome">순이익 · 전체</option><option value="netIncomeParent">순이익 · 지배주주</option></select></div><div id="profit-kpi" class="kpi"></div><div id="profit-chart" class="chart"></div><div class="legend"><span class="bar-key">실적</span><span id="profit-legend" class="line-key">영업이익률</span></div></article>
+  </div></section>
 <section id="valuation" aria-labelledby="valuation-title">
-  <div class="section-heading"><div><h2 id="valuation-title">실적 기준 밸류에이션</h2><p class="muted">2021.01 ~ 현재 · 월별 주가 / 확정 연간 EPS·BPS</p></div><div class="segment" aria-label="밸류에이션 표시"><button data-valuation-view="ratio" aria-pressed="true">배수 추이</button><button data-valuation-view="band" aria-pressed="false">가격 밴드</button></div></div>
+  <div class="section-heading"><div><h2 id="valuation-title">실적 기준 밸류에이션</h2><p class="muted">2021년부터 · 월별 주가와 확정 연간 EPS·BPS 기준</p></div><div class="segment" aria-label="밸류에이션 표시"><button data-valuation-view="ratio" aria-pressed="true">배수 추이</button><button data-valuation-view="band" aria-pressed="false">가격 밴드</button></div></div>
   <div class="grid valuation-grid">
     <article class="panel"><div class="panel-top"><h3>PER</h3><span id="per-year" class="metric-tag"></span></div><div id="per-kpi" class="kpi"></div><div id="per-position" class="valuation-position"></div><div id="per-chart" class="valuation-chart"></div><p id="per-source" class="footnote"></p></article>
     <article class="panel"><div class="panel-top"><h3>PBR</h3><span id="pbr-year" class="metric-tag"></span></div><div id="pbr-kpi" class="kpi"></div><div id="pbr-position" class="valuation-position"></div><div id="pbr-chart" class="valuation-chart"></div><p id="pbr-source" class="footnote"></p></article>
@@ -73,11 +107,6 @@
   <details class="valuation-definition"><summary>과거 위치 · 계산 기준</summary><p>과거 위치는 2021년 이후 계산 가능한 월별 배수 중 현재 배수 이하인 관측치의 비율입니다. 20%면 과거 관측치의 약 20%가 현재 이하였습니다. 최소 12개 관측치가 필요하며, 현재 가격 관측일은 제외합니다. 낮은 위치 자체가 저평가를 뜻하지는 않습니다. 가격 밴드의 배수는 과거 배수 분포를 참고해 정한 안내선입니다. 가격·주당지표의 주식분할 조정이 확인되지 않은 경우 분할 전후 비교에 한계가 있습니다.</p></details>
 </section>
 
-<section id="financials" aria-labelledby="financials-title"><div class="section-heading"><div><h2 id="financials-title">실적과 밸류에이션</h2><p id="period-label" class="muted">2021년부터 · 실제 실적</p></div><div class="toolbar"><div class="segment" aria-label="실적 기간"><button data-frequency="annual" aria-pressed="true">연간</button><button data-frequency="quarterly" aria-pressed="false">분기</button></div><button id="refresh" class="quiet" title="저장된 최신 수집 데이터를 다시 읽습니다">새로 읽기</button></div></div>
-  <div class="grid" aria-label="기업 분석 차트">
-    <article class="panel"><div class="panel-top"><h3>매출액</h3><select id="revenue-line" aria-label="매출 차트 보조 지표"><option value="revenueYoy">YoY</option><option value="gpm">GPM</option></select></div><div id="revenue-kpi" class="kpi"></div><div id="revenue-chart" class="chart"></div><div class="legend"><span class="bar-key">실적</span><span id="revenue-legend" class="line-key">YoY</span></div></article>
-    <article class="panel"><div class="panel-top"><h3 id="profit-title">영업이익</h3><select id="profit-type" aria-label="이익 지표 선택"><option value="operatingProfit">영업이익</option><option value="netIncome">순이익 · 전체</option><option value="netIncomeParent">순이익 · 지배주주</option></select></div><div id="profit-kpi" class="kpi"></div><div id="profit-chart" class="chart"></div><div class="legend"><span class="bar-key">실적</span><span id="profit-legend" class="line-key">영업이익률</span></div></article>
-  </div></section>
   <section class="annual-dashboard-chart" aria-labelledby="annual-dashboard-heading"><div class="annual-heading"><h2 id="annual-dashboard-heading">연간 매출 비중</h2><label class="annual-series-choice" id="dashboard-series-label" hidden>공시 구분<select id="dashboard-annual-series"></select></label></div><div id="dashboard-annual-mix"></div></section>
   <details class="auxiliary-metrics"><summary>추가 지표 · 분기 매출 구성 / 재무상태</summary><div class="grid">
     <article class="panel revenue-mix-panel" id="revenue-mix-panel" tabindex="-1"><div class="panel-top"><h3>최근 분기 매출 구성</h3><span id="mix-period" class="metric-tag">최근 분기</span></div><p id="mix-basis" class="mix-basis">최근 단독 분기 · 연결 기준</p><div id="revenue-mix"></div><div id="mix-source" class="footnote mix-source"></div></article>

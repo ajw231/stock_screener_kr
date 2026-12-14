@@ -5,6 +5,7 @@ import { dashboard, finite, growth, samePeriodPrevious } from './metrics.mjs';
 import { revenueComposition } from '../public/company-model.mjs';
 import { simpleSector } from '../public/research-model.mjs';
 import { annualRevenueMix, annualScreenSummary } from './annual-mix.mjs';
+import { screenMetrics, withSectorMedians } from './screen-metrics.mjs';
 
 const config = name => new URL(`../config/${name}.json`, import.meta.url);
 const read = (name, fallback) => existsSync(fileURLToPath(config(name))) ? JSON.parse(readFileSync(config(name), 'utf8')) : fallback;
@@ -67,7 +68,9 @@ export function companySnapshot(company, store, details = {}) {
   const prices = collected?.prices || supplemental.prices || web.prices || [];
   const latestPrice = prices.at(-1);
   if (latestPrice && (!finite(quote?.price) || !quote?.asOf || latestPrice.date > quote.asOf)) {
-    quote={...quote,marketCapAsOf:quote?.marketCapAsOf || quote?.asOf || null,marketCapObservedAt:quote?.marketCapObservedAt || quote?.observedAt || null,
+    // A more recent price cannot inherit a previous trading day's move or 52-week range.
+    const { high52, low52, high52AsOf, changePct, ...retained } = quote || {};
+    quote={...retained,marketCapAsOf:quote?.marketCapAsOf || quote?.asOf || null,marketCapObservedAt:quote?.marketCapObservedAt || quote?.observedAt || null,
       price:latestPrice.close,asOf:latestPrice.date,observedAt:actualMarket.observedAt || null,priceBasis:latestPrice.priceBasis,source:supplemental.source || web.source};
   }
   const epsRows = collected ? [] : [...(actualEps.bundles[company.ticker]?.annual || []).map(row=>({...row,bulkEps:true})),...(web.financials || [])];
@@ -131,6 +134,7 @@ export function screenRow(snapshot) {
   const latest = rows[0];
   const previous = latest && rows.find(row=>samePeriodPrevious(row,latest));
   return {ticker:company.ticker,name:company.name,market:company.market,sector:company.simpleSector || simpleSector(company),originalSector:company.sector,basis:company.basis,
+    ...screenMetrics(snapshot, latest),
     financialPeriod:latest?.period || null,periodEnd:latest?.periodEnd || null,financialFrequency:latest?.frequency || null,
     revenue:latest?.revenue ?? null,operatingProfit:latest?.operatingProfit ?? null,netIncome:latest?.netIncome ?? null,
     opm:latest?.opm ?? null,revenueYoy:latest?.revenueYoy ?? null,operatingYoy:growth(latest?.operatingProfit,previous?.operatingProfit).value,
@@ -147,5 +151,5 @@ export function screenRow(snapshot) {
 export function marketScreen(list, store, details) {
   return {asOf:financials.asOf || universe.asOf,refresh:refreshStatus,
     universe:{...universe,companies:undefined,loadedCount:list.length,complete:universe.complete===true && list.length===universe.expectedCount},
-    rows:list.map(company=>screenRow(companySnapshot(company,store,details)))};
+    rows:withSectorMedians(list.map(company=>screenRow(companySnapshot(company,store,details))))};
 }
