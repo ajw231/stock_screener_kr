@@ -17,7 +17,7 @@ export function renderPerBand(band,{view='ratio'}={}) {
   if(ratio&&finite(band.current))values.push(band.current);
   if(!values.length)return '';
   const axis=niceScale(values,{minimumStep:ratio?.01:10});
-  const w=660,h=280,l=65,r=22,t=20,b=32,pw=w-l-r,ph=h-t-b;
+  const w=660,h=280,l=Math.max(65,13+9*Math.max(...axis.ticks.map(t=>num(t).length))),r=22,t=20,b=32,pw=w-l-r,ph=h-t-b;
   const start=Date.parse(band.from||'2021-01-01'),end=Math.max(Date.parse(band.to||rows.at(-1).date),start+86400000);
   const x=date=>l+(Date.parse(date)-start)/(end-start)*pw,y=value=>t+ph-(value-axis.min)/(axis.max-axis.min)*ph;
   let svg='<svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="2021년부터 실적 기준 '+name+' '+(ratio?'배수 추이':'가격 밴드')+'"><title>'+safe(band.note)+'</title><text x="'+l+'" y="12">'+(ratio?'배':'원')+'</text>';

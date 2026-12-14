@@ -178,8 +178,8 @@ function showView(view, focus = false) {
 const deskColumns = {
   sector:'업종',price:'주가',changePct:'등락률',marketCap:'시가총액',opTrend:'영업이익 추이',
   revenueYoy:'매출 YoY',operatingYoy:'영업이익 YoY',opm:'영업이익률',marginDelta:'이익률 변화',
-  revenue:'매출액',operatingProfit:'영업이익',netIncome:'순이익',salesCagr3:'매출 CAGR',profitCagr3:'영업이익 CAGR',
-  per:'PER',ttmPer:'TTM PER',sectorPer:'업종 PER',pbr:'PBR',perPercentile:'PER 위치',pbrPercentile:'PBR 위치',
+  revenue:'매출액',operatingProfit:'영업이익',netIncome:'순이익',salesCagr3:'매출 CAGR 3년',profitCagr3:'영업이익 CAGR 3년',
+  per:'연간 PER',ttmPer:'TTM PER',sectorPer:'업종 PER',pbr:'PBR',perPercentile:'연간 PER 위치',pbrPercentile:'PBR 위치',
   drawdown12m:'월말 고점 대비',drawdown52:'52주 고점 대비',roe:'ROE',cash:'현금성자산',debtRatio:'부채비율',ocf:'영업현금흐름',fcf:'잉여현금흐름',financialPeriod:'실적 기준'
 };
 const deskHelp = {
@@ -188,7 +188,7 @@ const deskHelp = {
   marginDelta:'영업이익률의 전년 동기 대비 변화 · %p',salesCagr3:'최근 3년 연평균 매출 성장률',
   profitCagr3:'최근 3년 연평균 영업이익 성장률',ttmPer:'시가총액 ÷ 최근 4분기 지배순이익 합계 · 별도는 당기순이익',
   per:'최근 확정 연간 실적 기준 PER',pbr:'최근 확정 연간 실적 기준 PBR',sectorPer:'같은 연도·회계 기준의 업종 PER 중앙값',
-  perPercentile:'2021년 이후 현재 PER 이하였던 월의 비율',pbrPercentile:'2021년 이후 현재 PBR 이하였던 월의 비율',
+  perPercentile:'2021년 이후 현재 연간 PER 이하였던 월의 비율 · TTM PER과 기준이 다릅니다',pbrPercentile:'2021년 이후 현재 PBR 이하였던 월의 비율',
   drawdown12m:'최근 12개월 월말 종가 고점 대비',drawdown52:'52주 최고가 대비',roe:'최근 연간 순이익 ÷ 기초·기말 평균 자본',
   cash:'현금 및 현금성 자산'
 };
@@ -200,7 +200,7 @@ const viewKeys = [
   ['marketCap','cash','debtRatio','netIncome','roe','financialPeriod']
 ];
 const presetNotes = {all:'',accel:'영업이익 증가율이 직전 분기보다 높고 전년 동기 대비 양수',turn:'전년 동기 영업적자에서 흑자 전환',
-  cheap:'2021년 이후 PER 하위 20% 이내',peak:'최근 12개월 월말 고점에서 5% 이내',quality:'매출 증가율 20% 이상 · 영업이익률 15% 이상',star:'별표로 저장한 종목'};
+  cheap:'2021년 이후 PER 하위 20% 이내',peak:'직전 12개월 월말 고점 대비 하락률 5% 이내 또는 고점 돌파',quality:'매출 증가율 20% 이상 · 영업이익률 15% 이상',star:'별표로 저장한 종목'};
 let listView = 0, preset = 'all', compared = [], activePreview = '', editingCols = [];
 const iconStar = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 3.05 6.2 6.85 1-4.95 4.8 1.17 6.8L12 17.6l-6.12 3.2 1.17-6.8L2.1 9.2l6.85-1Z"/></svg>';
 const watchKey = field => 'equity.snapshot.v2.'+mode()+'.'+field;
@@ -287,7 +287,7 @@ function syncDesk(rows, mixFilter, count) {
   }
   const dates=rows.map(r=>r.quoteAsOf).filter(Boolean);
   const latest=dates.reduce((a,b)=>b>a?b:a,'');
-  $('market-stamp').textContent=mode()==='demo'?'샘플':latest?'최근 시세 '+latest.replaceAll('-','.'):'';
+  $('market-stamp').textContent=mode()==='demo'?'샘플':latest?'시세 '+latest.replaceAll('-','.')+(dates.some(d=>d!==latest)?' 기준 · 종목별 상이':' 기준'):'';
   const fields=Array.from(document.querySelectorAll('#advanced input, #advanced select')).filter(el=>el.type==='checkbox'?el.checked:el.value&&el.value!=='all');
   $('filter-count').textContent=fields.length?String(fields.length):'';
   $('compare-count').textContent=compared.length?String(compared.length):'';
@@ -295,7 +295,7 @@ function syncDesk(rows, mixFilter, count) {
   if(mixFilter.active)notes.push(`매출 구성 확인 ${fmt(count)}개사 대상 · 비중 ${mixFilter.min}% 이상`);
   const tags=fields.map(el=>{
     const label=(el.type==='checkbox'?el.closest('label').textContent:el.closest('label').firstChild.textContent).trim();
-    const val=el.type==='checkbox'?'':el.tagName==='SELECT'?el.selectedOptions[0].textContent:el.value;
+    const val=el.type==='checkbox'?'':el.tagName==='SELECT'?el.selectedOptions[0].textContent:el.value+(el.closest('label').querySelector('small')?.textContent.match(/십억원|%p|%|배/)?.[0]||'');
     return `<button data-remove-filter="${el.id}">${escape(label+' '+val)} ×</button>`;
   });
   $('active-conditions').innerHTML=notes.filter(Boolean).map(n=>`<span>${escape(n)}</span>`).join('')+tags.join('');
@@ -576,15 +576,18 @@ function renderPriceTrend() {
   const step = Math.max(1,[1,2,2.5,5,10].find(k=>k*power>=raw)*power);
   const low=Math.max(0,Math.floor(bottom/step)*step-(bottom===top?step:0));
   const high=Math.max(low+step,Math.ceil(top/step)*step+(bottom===top?step:0));
-  const x = row=>68+388*(row.month-first.month)/(last.month-first.month);
+  // Reserve room for thousands separators, including seven- and eight-digit quotes.
+  const axisLeft=Math.max(68,14+9*fmt(high,1).length);
+  const plotWidth=456-axisLeft;
+  const x = row=>axisLeft+plotWidth*(row.month-first.month)/(last.month-first.month);
   const y = value=>210-186*(value-low)/(high-low);
   const label = row=>row.date.slice(2,7).replace('-','.');
   const change = 100 * (last.price/first.price-1);
   const period = first.date+' – '+last.date;
   $('monthly-kpi').innerHTML = `<strong data-direction="${Math.sign(change)}">${percent(change)}</strong><small>기간 등락률</small>`;
-  let svg = `<svg viewBox="0 0 480 245" role="img" aria-label="${period} 월별 주가, ${fmt(first.price)}원에서 ${fmt(last.price)}원"><text x="68" y="12">원</text>`;
+  let svg = `<svg viewBox="0 0 480 245" role="img" aria-label="${period} 월별 주가, ${fmt(first.price)}원에서 ${fmt(last.price)}원"><text x="${axisLeft}" y="12">원</text>`;
   for (let v=low; v<=high; v+=step) {
-    svg+=`<line x1="68" x2="456" y1="${y(v)}" y2="${y(v)}" stroke="#e8edf5"/><text x="59" y="${y(v)+4}" text-anchor="end">${fmt(v,1)}</text>`;
+    svg+=`<line x1="${axisLeft}" x2="456" y1="${y(v)}" y2="${y(v)}" stroke="#e8edf5"/><text x="${axisLeft-9}" y="${y(v)+4}" text-anchor="end">${fmt(v,1)}</text>`;
   }
   const spacing = Math.ceil((rows.length-1)/4);
   const path = rows.map((row,i)=>`${!i||row.month!==rows[i-1].month+1?'M':'L'}${x(row)} ${y(row.price)}`).join(' ');
@@ -596,8 +599,8 @@ function renderPriceTrend() {
       svg+=`<text x="${px}" y="235" text-anchor="middle">${label(row)}</text>`;
       previousLabel=px;
     }
-    const width = 388/(last.month-first.month);
-    svg+=`<circle cx="${px}" cy="${py}" r="${row===last?4:1.8}" fill="currentColor"/><rect x="${Math.max(60,px-width/2)}" y="20" width="${Math.min(width,px+width/2-60,475-px+width/2)}" height="192" fill="transparent"><title>${row.date} · ${fmt(row.price)}원</title></rect>`;
+    const width = plotWidth/(last.month-first.month);
+    svg+=`<circle cx="${px}" cy="${py}" r="${row===last?4:1.8}" fill="currentColor"/><rect x="${Math.max(axisLeft-8,px-width/2)}" y="20" width="${Math.min(width,px+width/2-axisLeft+8,475-px+width/2)}" height="192" fill="transparent"><title>${row.date} · ${fmt(row.price)}원</title></rect>`;
   });
   $('monthly-chart').innerHTML = svg+'</svg>';
   $('monthly-legend').textContent = '월별 주가 · '+period;

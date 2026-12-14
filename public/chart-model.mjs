@@ -28,9 +28,11 @@ export function niceScale(values, {minimumStep=0.1}={}) {
 export function financialChart(rows, barKey, lineKey, {unit={divisor:1e9,label:'십억원',digits:1},id='financial',lineUnit='%',lineName='',barName=''}={}) {
   rows=rows.filter(row=>row.status==='actual');
   if(!rows.some(r=>finite(r[barKey])||finite(r[lineKey])))return '<div class="empty"><strong>표시할 데이터가 없습니다</strong><span>해당 항목의 공개 자료가 없습니다.</span></div>';
-  const w=480,h=245,left=64,right=53,top=24,bottom=35,pw=w-left-right,ph=h-top-bottom;
+  const w=480,h=245,top=24,bottom=35,ph=h-top-bottom;
   const bars=rows.map(r=>finite(r[barKey])?r[barKey]/unit.divisor:null), lines=rows.map(r=>r[lineKey]);
   const br=niceScale(bars),lr=niceScale(lines),hasLines=lines.some(finite);
+  const gutter=scale=>14+9*Math.max(...scale.ticks.map(v=>format(v,2).length));
+  const left=Math.max(64,gutter(br)),right=hasLines?Math.max(53,gutter(lr)):24,pw=w-left-right;
   const y=(v,r)=>top+ph-(v-r.min)/(r.max-r.min)*ph,x=i=>left+pw*(i+.5)/rows.length;
   const text=(tx,ty,v,anchor='end')=>`<text x="${tx}" y="${ty}" text-anchor="${anchor}">${safe(v)}</text>`;
   let svg=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${safe(barName+' · '+lineName)}"><title>${safe(barName)} · 확정 실적. ${safe(lineName)} · 실제 실적 비율.</title>`;
@@ -41,7 +43,7 @@ export function financialChart(rows, barKey, lineKey, {unit={divisor:1e9,label:'
   bars.forEach((v,i)=>{if(!finite(v))return;svg+=`<rect data-status="actual" x="${x(i)-bw/2}" y="${Math.min(y(0,br),y(v,br))}" width="${bw}" height="${Math.abs(y(0,br)-y(v,br))}" rx="3" fill="#3976ee"><title>${safe(rows[i].label)} ${safe(barName)} ${format(v,unit.digits)}${unit.label}</title></rect>`;});
   // Missing observations always break the line.
   lines.forEach((v,i)=>{if(!finite(v))return;if(i&&finite(lines[i-1])){svg+=`<path data-status="actual" d="M${x(i-1)} ${y(lines[i-1],lr)}L${x(i)} ${y(v,lr)}" fill="none" stroke="#d57516" stroke-width="2.4"/>`;}svg+=`<circle cx="${x(i)}" cy="${y(v,lr)}" r="3.2" fill="#d57516" stroke="#d57516" stroke-width="1.5"><title>${safe(rows[i].label+' '+lineName)} ${format(v,1)}${safe(lineUnit)}</title></circle>`;});
-  rows.forEach((r,i)=>svg+=text(x(i),h-10,r.label,'middle'));
+  rows.forEach((r,i)=>{if(rows.length<=8 || (rows.length-1-i)%2===0)svg+=text(x(i),h-10,r.label,'middle');});
   return svg+'</svg>';
 }
 
