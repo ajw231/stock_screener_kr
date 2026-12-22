@@ -6,6 +6,7 @@ import {exportPreview} from '../scripts/export-preview.mjs';
 import vm from 'node:vm';
 import {Store} from '../src/store.mjs';
 import {createApp} from '../src/server.mjs';
+import {companies,companySnapshot} from '../src/catalog.mjs';
 import * as chart from '../public/chart-model.mjs';
 import * as company from '../public/company-model.mjs';
 import * as screen from '../public/screener-model.mjs';
@@ -68,6 +69,45 @@ function documentFixture(html) {
   return {doc,ids,Option};
 }
 const companyFixture={ticker:'005930',name:'오프라인 검증기업',market:'KOSPI',basis:'CFS',products:'반도체',fiscalMonth:12};
+test('quarterly link opens the YoY chart and exports identical table values without extra bars',async()=>{
+  const issuer=companies.find(c=>c.ticker==='451250');
+  const snapshot=companySnapshot(issuer,{bundle:()=>null,history:()=>[]});
+  const html=readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
+  const {doc,ids,Option}=documentFixture(html);
+  const app=readFileSync(new URL('../public/app.mjs',import.meta.url),'utf8')
+    .replace(/^import[^\n]+\n/gm,'').replace(/\nchangeMode\(\);\s*$/,'\nglobalThis.ready=changeMode();');
+  const location=new URL('https://example.org/repo/?mode=live&view=dashboard&ticker=451250&frequency=quarterly');
+  let csv;
+  class DownloadURL extends URL {
+    static createObjectURL(blob){csv=blob;return 'blob:test';}
+    static revokeObjectURL(){}
+  }
+  doc.createElement=()=>({click(){}});
+  const context=vm.createContext({...chart,...company,...screen,...update,...research,...bands,document:doc,Option,
+    URL:DownloadURL,URLSearchParams,Intl,Date,Blob,structuredClone,setTimeout,clearTimeout,console,
+    location,history:{replaceState(_state,_title,url){location.href=url.href;}},
+    fetch:async url=>({ok:true,json:async()=>url.startsWith('/api/companies')?[issuer]:
+      url.startsWith('/api/snapshot')?snapshot:url.startsWith('/api/screener')?{rows:[]}:{} })});
+  new vm.Script(app).runInContext(context);
+  await context.ready;
+  const buttons=doc.querySelectorAll('[data-frequency]');
+  const quarterly=buttons.find(b=>b.dataset.frequency==='quarterly');
+  assert.equal(quarterly['aria-pressed'],'true');
+  const q1 = snapshot.financials.find(r=>r.period==='2025Q1');
+  const value = (q1.revenueYoy>0?'+':'')+q1.revenueYoy.toLocaleString('ko-KR',{maximumFractionDigits:1})+'%';
+  assert.ok(ids.get('revenue-chart').innerHTML.includes('25Q1 매출액'));
+  assert.ok(ids.get('revenue-chart').innerHTML.includes('YoY '+value));
+  assert.ok(ids.get('data-table').innerHTML.includes('>'+value+'</td>'));
+  await ids.get('download').emit('click');
+  const line=(await csv.text()).split('\n').find(s=>s.startsWith('"2025Q1"'));
+  // Spreadsheet-safe CSV prefixes signed strings with an apostrophe.
+  const csvValue = /^[+-]/.test(value) ? "'"+value : value;
+  assert.ok(line.includes('"'+csvValue+'"'));
+  await buttons.find(b=>b.dataset.frequency==='annual').emit('click');
+  assert.equal(location.searchParams.has('frequency'),false);
+  await quarterly.emit('click');
+  assert.equal(location.searchParams.get('frequency'),'quarterly');
+});
 test('built GitHub Pages script boots at a repository subpath and screens annual shares without injected model globals',async t=>{
   const out=path.resolve(import.meta.dirname,'../deliverables');
   mkdirSync(out,{recursive:true});

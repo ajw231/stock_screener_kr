@@ -15,7 +15,8 @@ const required = [
   'public/company-model.mjs', 'public/screener-model.mjs',
   'public/update-model.mjs', 'public/per-band-model.mjs',
   'config/companies.json', 'config/company-details.json', 'config/market-universe.json',
-  'config/market-financials.json', 'config/market-eps.json',
+  'config/market-financials.json', 'config/market-eps.json', 'config/market-quarterly-yoy.json',
+  'scripts/backfill-quarterly-yoy.py', 'scripts/import-dart-bulk.py',
   'test/fixtures/market-baseline-2026-12-02.json',
   '.github/workflows/publish-site.yml', '.github/workflows/refresh-market.yml', '.github/workflows/collect-public.yml'
 ];

@@ -14,7 +14,7 @@ FOLDERS = {
 }
 CONFIG = (
     'companies.json', 'company-details.json', 'market-universe.json',
-    'market-financials.json', 'market-eps.json', 'market-public.json',
+    'market-financials.json', 'market-eps.json', 'market-public.json', 'market-quarterly-yoy.json',
     'market-details.json', 'market-annual-mix.json', 'market-actuals.json', 'actuals-status.json',
     'refresh-status.json', 'refresh-state.json', 'kis-mapping.example.json',
     'market-consensus.json', 'consensus-status.json', 'market-forward-per.json',

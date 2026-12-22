@@ -40,7 +40,12 @@ export function financialChart(rows, barKey, lineKey, {unit={divisor:1e9,label:'
   if(hasLines)for(const value of lr.ticks)svg+=text(w-right+9,y(value,lr)+4,format(value,2),'start');
   svg+=text(left,12,unit.label,'start');if(hasLines)svg+=text(w-right,12,lineUnit);
   const bw=Math.min(32,pw/rows.length*.57);
-  bars.forEach((v,i)=>{if(!finite(v))return;svg+=`<rect data-status="actual" x="${x(i)-bw/2}" y="${Math.min(y(0,br),y(v,br))}" width="${bw}" height="${Math.abs(y(0,br)-y(v,br))}" rx="3" fill="#3976ee"><title>${safe(rows[i].label)} ${safe(barName)} ${format(v,unit.digits)}${unit.label}</title></rect>`;});
+  const yoyDetail = i => {
+    if (lineKey !== 'revenueYoy' || !finite(lines[i]) || !finite(rows[i].previousRevenue)) return '';
+    const prior = format(rows[i].previousRevenue / unit.divisor, unit.digits);
+    return ` · 전년 동기 ${prior}${safe(unit.label)} · YoY ${lines[i] > 0 ? '+' : ''}${format(lines[i],1)}%`;
+  };
+  bars.forEach((v,i)=>{if(!finite(v))return;svg+=`<rect data-status="actual" x="${x(i)-bw/2}" y="${Math.min(y(0,br),y(v,br))}" width="${bw}" height="${Math.abs(y(0,br)-y(v,br))}" rx="3" fill="#3976ee"><title>${safe(rows[i].label)} ${safe(barName)} ${format(v,unit.digits)}${unit.label}${yoyDetail(i)}</title></rect>`;});
   // Missing observations always break the line.
   lines.forEach((v,i)=>{if(!finite(v))return;if(i&&finite(lines[i-1])){svg+=`<path data-status="actual" d="M${x(i-1)} ${y(lines[i-1],lr)}L${x(i)} ${y(v,lr)}" fill="none" stroke="#d57516" stroke-width="2.4"/>`;}svg+=`<circle cx="${x(i)}" cy="${y(v,lr)}" r="3.2" fill="#d57516" stroke="#d57516" stroke-width="1.5"><title>${safe(rows[i].label+' '+lineName)} ${format(v,1)}${safe(lineUnit)}</title></circle>`;});
   rows.forEach((r,i)=>{if(rows.length<=8 || (rows.length-1-i)%2===0)svg+=text(x(i),h-10,r.label,'middle');});

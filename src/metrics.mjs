@@ -26,10 +26,13 @@ export function samePeriodPrevious(previous, current) {
   }
   return true;
 }
-export function enrichFinancials(records) {
+export function enrichFinancials(records, comparisonRows = []) {
   return records.map(r => {
-    const previous = records.find(p => samePeriodPrevious(p, r));
-    return { ...r, gpm: ratio(r.grossProfit, r.revenue), opm: ratio(r.operatingProfit, r.revenue), npm: ratio(r.netIncome, r.revenue), parentNpm: ratio(r.netIncomeParent, r.revenue), revenueYoy: growth(r.revenue, previous?.revenue).value, debtRatio: ratio(r.liabilities, r.equity) };
+    const previous = records.find(p => samePeriodPrevious(p, r)) ??
+      (r.frequency === 'quarterly' && comparisonRows.find(p => p.status === 'actual' && samePeriodPrevious(p, r)));
+    const previousRevenue = previous?.revenue ?? null;
+    return { ...r, gpm: ratio(r.grossProfit, r.revenue), opm: ratio(r.operatingProfit, r.revenue), npm: ratio(r.netIncome, r.revenue), parentNpm: ratio(r.netIncomeParent, r.revenue),
+      previousRevenue, revenueYoy: growth(r.revenue, previousRevenue).value, debtRatio: ratio(r.liabilities, r.equity) };
   });
 }
 export function forwardValuation(quote, forward) {
@@ -47,8 +50,8 @@ export function forecastGrowth(snapshot, years = [2027, 2028]) {
     return { year, revenue: curr?.revenue ?? null, operatingProfit: curr?.operatingProfit ?? null, netIncome: curr?.netIncome ?? null, revenueGrowth: growth(curr?.revenue, prev?.revenue), operatingGrowth: growth(curr?.operatingProfit, prev?.operatingProfit), netGrowth: growth(curr?.netIncome, prev?.netIncome) };
   });
 }
-export function dashboard(bundle, history = []) {
+export function dashboard(bundle, history = [], comparisonRows = []) {
   const actual={...bundle,financials:(bundle.financials || []).filter(row=>row.status==='actual')};
   for (const key of ['forecasts','consensus','forward','historicalForwardPer','consensusCollection','estimateValuation','estimatePerBand','estimatePbrBand','forecastGrowth','valuationHistory']) delete actual[key];
-  return { ...actual, financials: enrichFinancials(actual.financials), ...actualValuation(actual) };
+  return { ...actual, financials: enrichFinancials(actual.financials, comparisonRows), ...actualValuation(actual) };
 }

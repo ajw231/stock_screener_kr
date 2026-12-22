@@ -13,11 +13,12 @@ const screenAmount = n => finite(n) ? fmt(n / 1e9, 1) : '—';
 const percent = n => finite(n) ? `${n > 0 ? '+' : ''}${fmt(n, 1)}%` : '—';
 const escape = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ratio = (a, b) => finite(a) && finite(b) && b > 0 ? a / b * 100 : null;
-let companies = [], snapshot = null, frequency = 'annual', requestId = 0;
+let companies = [], snapshot = null, requestId = 0;
 let loading = false, error = null, connection = null, valuationView = 'ratio';
 let currentView = 'screener', screening = null, screeningError = null, screenPage = 1;
 let screenSort = { key:'marketCap', direction:'desc' }, recentTickers = [];
 const initialParams = new URLSearchParams(location.search);
+let frequency = initialParams.get('frequency') === 'quarterly' ? 'quarterly' : 'annual';
 let initialTicker = initialParams.get('ticker') || '005930';
 const mode = () => $('mode').value;
 const embeddedData = document.getElementById('preview-data');
@@ -32,6 +33,8 @@ function syncAddress() {
   const ticker = snapshot?.company?.ticker || $('company').value;
   if (ticker) url.searchParams.set('ticker', ticker);
   url.searchParams.set('view', currentView);
+  if (frequency === 'quarterly') url.searchParams.set('frequency', frequency);
+  else url.searchParams.delete('frequency');
   history.replaceState(null, '', url);
 }
 
@@ -901,7 +904,16 @@ for (const view of ['profile','dashboard']) $(view+'-annual-series').addEventLis
   renderProfile();
 });
 for (const id of ['revenue-line', 'profit-type']) $(id).addEventListener('change', render);
-document.querySelectorAll('[data-frequency]').forEach(button => button.addEventListener('click', () => { frequency = button.dataset.frequency; document.querySelectorAll('[data-frequency]').forEach(b => b.setAttribute('aria-pressed', String(b === button))); render(); }));
+const frequencyButtons = document.querySelectorAll('[data-frequency]');
+frequencyButtons.forEach(button => {
+  button.setAttribute('aria-pressed', String(button.dataset.frequency === frequency));
+  button.addEventListener('click', () => {
+    frequency = button.dataset.frequency;
+    frequencyButtons.forEach(b => b.setAttribute('aria-pressed', String(b === button)));
+    render();
+    syncAddress();
+  });
+});
 $('download').addEventListener('click', () => {
   // Text cells starting with spreadsheet formula characters are escaped.
   const csvCell = value => { let s = String(value ?? ''); if (/^[=+@-]/.test(s)) s = `'${s}`; return `"${s.replaceAll('"', '""')}"`; };

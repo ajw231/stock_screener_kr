@@ -12,6 +12,7 @@ const read = (name, fallback) => existsSync(fileURLToPath(config(name))) ? JSON.
 const references = read('companies', []);
 export const universe = read('market-universe', { complete:false, companies:references, scope:'listed_companies' });
 const financials = read('market-financials', { bundles:{} });
+const quarterlySales = read('market-quarterly-yoy', { bundles:{} });
 const quotes = read('market-quotes', { quotes:{} });
 const publicMarket = read('market-public', { bundles:{} });
 const actualMarket = read('market-actuals', { bundles:{},ledger:{} });
@@ -37,6 +38,60 @@ export const companies = universe.companies.map(company => ({ ...references.find
   basis:financials.bundles[company.ticker]?.basis || references.find(row=>row.ticker===company.ticker)?.basis || null }));
 const hasFlows = row => ['revenue','operatingProfit','netIncome'].some(key=>finite(row[key]));
 export const financialsAvailable = bundle => (bundle?.financials || []).some(hasFlows);
+
+// Keep the base year outside the chart, statement list and rolling metrics.
+// Later DART imports always take precedence over this historical supplement.
+function addQuarterlyRevenue(records, company, basis) {
+  const bundle = quarterlySales.bundles[company.ticker];
+  const comparisons = [];
+  if (!bundle || bundle.basis !== basis || quarterlySales.currency !== 'KRW') return comparisons;
+  for (const [period, entry] of Object.entries(bundle.quarters)) {
+    const [year, quarter] = period.split('Q').map(Number);
+    const fiscalMonth = company.fiscalMonth;
+    if (!Number.isInteger(fiscalMonth) || !Number.isSafeInteger(entry.revenue) ||
+        ![1,2,3,4].includes(quarter) || !Number.isInteger(year)) continue;
+    const periodEnd = new Date(Date.UTC(year, fiscalMonth - 3 * (4 - quarter), 0)).toISOString().slice(0,10);
+    if (periodEnd !== entry.periodEnd) continue;
+    const sourceFiles = [entry.file,entry.nineMonthsFile].filter(Number.isInteger)
+      .map(index => quarterlySales.sourceFiles[index]?.name);
+    if (!sourceFiles.length || sourceFiles.some(name => !name)) continue;
+    const source = {...quarterlySales.source, sourceFiles};
+    if (entry.halfYear != null) {
+      const second = bundle.quarters[year+'Q2'], third = bundle.quarters[year+'Q3'];
+      if (quarter !== 1 || !second || !third || entry.halfYear - second.revenue !== entry.revenue ||
+          !Number.isSafeInteger(entry.nineMonths) || Math.abs(entry.halfYear + third.revenue - entry.nineMonths) > 1) continue;
+      source.derivation = 'half_year_minus_q2';
+    }
+    if (quarter === 4) {
+      const sales = [1,2,3].map(q => records.find(r => r.period === year+'Q'+q)?.revenue ??
+        bundle.quarters[year+'Q'+q]?.revenue);
+      const annual = records.find(r => r.period === String(year) && r.basis === basis)?.revenue;
+      if (!Number.isSafeInteger(entry.annual) || !Number.isSafeInteger(entry.nineMonths) ||
+          (finite(annual) && annual !== entry.annual) || !sales.every(finite) ||
+          Math.abs(sales.reduce((sum,n)=>sum+n,0) - entry.nineMonths) > 1 ||
+          entry.annual - entry.nineMonths !== entry.revenue) continue;
+      source.derivation = 'annual_minus_nine_months';
+    }
+    const row = {period, year, quarter, periodEnd, fiscalMonth, basis, status:'actual', currency:'KRW',
+      frequency:'quarterly', revenue:entry.revenue, asOf:quarterlySales.asOf, source};
+    if (year < 2025) {
+      comparisons.push(row);
+      continue;
+    }
+    const index = records.findIndex(r => r.period === period);
+    if (index === -1) records.push(row);
+    else {
+      const current = records[index];
+      if (current.revenue != null || current.basis !== basis || current.currency !== 'KRW' ||
+          current.periodEnd !== periodEnd || current.fiscalMonth !== fiscalMonth ||
+          current.suppressedDerivedMetrics?.revenue || current.conflicts?.includes('revenue') ||
+          current.conflictingMetrics?.includes('revenue')) continue;
+      records[index] = {...current, revenue:entry.revenue, revenueSource:source};
+    }
+  }
+  records.sort((a,b) => a.periodEnd.localeCompare(b.periodEnd) || Number(a.frequency==='annual') - Number(b.frequency==='annual'));
+  return comparisons;
+}
 
 function listingProfile(company) {
   return {
@@ -81,6 +136,7 @@ export function companySnapshot(company, store, details = {}) {
       && (!item.bulkEps || (item.epsSource?.reportEnd || item.source?.reportEnd)===(row.componentSources?.PL?.reportEnd || row.source?.reportEnd)));
     return supplement ? {...row,eps:supplement.eps,epsSource:supplement.epsSource || supplement.source,epsShareBasis:supplement.epsShareBasis || supplement.shareBasis || 'reported',epsObservedAt:supplement.observedAt || supplement.asOf} : row;
   });
+  const comparisons = collected ? [] : addQuarterlyRevenue(records, company, basis);
   const publicActuals = (supplemental.annual || []).filter(row=>row.status==='actual' && (!basis || row.basis===basis));
   for (const row of publicActuals) {
     const existing=records.find(item=>item.frequency==='annual' && item.periodEnd===row.periodEnd && item.basis===row.basis);
@@ -125,7 +181,7 @@ export function companySnapshot(company, store, details = {}) {
     revenueDisclosures:report.disclosures || [],
     issues:[...(data.issues || []).filter(issue=>!/(전망|추정|컨센서스|선행|consensus|forecast)/i.test(issue)), ...(!records.length ? ['지원되는 원화 재무제표를 확보하지 못했습니다. 신규 상장·외화 보고 기업 등은 개별 공시 확인이 필요합니다.'] : [])]
   };
-  return dashboard(result,store.history('live',company.ticker));
+  return dashboard(result,store.history('live',company.ticker),comparisons);
 }
 
 export function screenRow(snapshot) {
